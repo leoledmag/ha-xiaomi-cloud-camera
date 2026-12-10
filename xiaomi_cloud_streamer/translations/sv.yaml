@@ -1,0 +1,10 @@
+configuration:
+  expose_lan:
+    name: "Publicera RTSP i det lokala nätverket"
+    description: "Låter andra enheter (VLC, NVR) öppna rtsp://HA_IP:8655/<kamera-ID>. Utan lösenord: aktivera bara i ett betrott nätverk."
+  hardware:
+    name: "Hårdvaruacceleration"
+    description: "Använder GPU:n (VAAPI / V4L2) för att konvertera videon till H.264 om det finns."
+  log_level:
+    name: "Loggnivå"
+    description: "debug visar fler detaljer."
