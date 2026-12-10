@@ -17,8 +17,9 @@ través de la nube de Xiaomi**: no hace falta que Home Assistant esté en la mis
 | Un dispositivo por cámara (modelo, firmware, estado online) | ✅ |
 | Entidades generadas desde la especificación MIoT del modelo | ✅ switch, select, number, text, sensor, binary_sensor, button |
 | Miniatura del último evento de movimiento (nube) | ✅ |
+| Vídeo en directo remoto por P2P/relay (como la app), H.264 + AAC | ✅ Con el complemento **Xiaomi Cloud Streamer** (Home Assistant OS / Supervised) |
+| Imagen fija en directo | ✅ Con el complemento (como mucho cada 5 min) |
 | Vídeo en directo con el stream en la nube de Google Home / Alexa | ⚠️ Experimental: solo si Xiaomi lo permite para tu cuenta y modelo |
-| Vídeo en directo remoto por P2P/relay (como la app) | 🚧 Fase 2, en desarrollo. Ver [`docs/research.md`](docs/research.md) |
 
 Ejemplos de entidades para la **Mi Camera 2K Magnetic Mount** (`isa.camera.hlc7`):
 encendido de la cámara, visión nocturna (Off/On/Auto), marca de agua de hora, modo de grabación,
@@ -44,6 +45,20 @@ horario de detección, estado y espacio de la tarjeta SD, y botones de acciones 
 
 Requisitos: Home Assistant 2025.1 o posterior.
 
+### Complemento de vídeo (Home Assistant OS)
+
+El vídeo en directo lo da el complemento **Xiaomi Cloud Streamer**, que se conecta a la cámara
+por la nube de Xiaomi (igual que la app) y lo convierte a H.264 + AAC para que se vea como
+cualquier otra cámara de Home Assistant.
+
+1. Instala y configura primero la integración (arriba).
+2. *Ajustes → Complementos → Tienda de complementos → ⋮ → Repositorios*, añade
+   `https://github.com/leoledmag/ha-xiaomi-cloud-camera`.
+3. Instala **Xiaomi Cloud Streamer** (la primera vez compila; tarda unos minutos) e inícialo.
+4. Listo: con la fuente de vídeo en `auto`, la cámara usa el complemento en cuanto responde.
+
+Más detalles en [`xiaomi_cloud_streamer/DOCS.md`](xiaomi_cloud_streamer/DOCS.md).
+
 ## Configuración
 
 1. *Ajustes → Dispositivos y servicios → Añadir integración → Xiaomi Cloud Camera*.
@@ -60,15 +75,15 @@ los identificadores aparecen enmascarados y los diagnósticos ocultan tokens, MA
 | Opción | Por defecto | Descripción |
 |---|---|---|
 | Intervalo de sondeo | 60 s | Cada cuánto se leen las propiedades. Cada sondeo hace **una** petición para todas las cámaras; la lista de dispositivos se refresca cada 5 sondeos. Valores muy bajos pueden provocar bloqueos temporales de la cuenta. |
-| Fuente de vídeo | Automático | `auto` (nube de Google/Alexa y, si falla, el servicio de streaming), `cloud`, `streamer` o `none`. |
-| Plantilla de URL del servicio de streaming | `rtsp://127.0.0.1:8554/{did}?quality={quality}` | Para la fase 2. Variables: `{did}`, `{model}`, `{quality}`. |
-| Calidad | SD | `auto`, `hd`, `sd` (la usa el servicio de streaming). |
+| Fuente de vídeo | Automático | `auto` (el complemento si responde; si no, la nube de Google/Alexa), `streamer`, `cloud` o `none`. |
+| Plantilla de URL del servicio de streaming | `rtsp://127.0.0.1:8655/{stream}` | `{stream}` es `<did>` (SD) o `<did>_hd` (HD). También `{did}`, `{model}`, `{quality}`. |
+| Calidad | SD | `sd`, `hd` o `auto` (= HD). La HD (2K) necesita bastante CPU para la conversión. |
 
 ## Modelos probados
 
 | Modelo | Nombre | Firmware | Controles | Vídeo remoto |
 |---|---|---|---|---|
-| `isa.camera.hlc7` | Mi Camera 2K (Magnetic Mount) | 4.5.6_0280 | Pendiente de prueba real | Pendiente (fase 2) |
+| `isa.camera.hlc7` | Mi Camera 2K (Magnetic Mount) | 4.5.6_0280 | ✅ | ✅ por relay (prueba con `xmcs2probe`); complemento pendiente de prueba real |
 
 Cualquier cámara con especificación MIoT publicada debería generar sus entidades
 automáticamente. Si pruebas otro modelo, abre una issue con el modelo y el resultado.
@@ -79,10 +94,11 @@ automáticamente. Si pruebas otro modelo, abre una issue con el modelo y el resu
   - Algunas especificaciones declaran un stream para Google Home / Alexa. La integración lo
     intenta, pero Xiaomi puede rechazarlo; en ese caso el atributo `stream_error` de la
     cámara indica el motivo. Otras integraciones han tenido el mismo problema.
-  - El vídeo remoto "como la app" (P2P/relay de CS2) es la **fase 2** y todavía no está
-    disponible. El análisis técnico está en [`docs/research.md`](docs/research.md).
-- La miniatura es la del **último evento de movimiento guardado en la nube**, no una captura en
-  directo. Si la cámara no sube eventos, no habrá imagen.
+  - El vídeo remoto "como la app" (P2P/relay de CS2) lo da el complemento. Solo para cámaras
+    CS2 (como `isa.camera.hlc7`); otros protocolos de Xiaomi (TUTK, etc.) no están soportados.
+    Detalles en [`docs/cs2-protocol.md`](docs/cs2-protocol.md).
+- Sin complemento, la imagen fija es la del **último evento de movimiento guardado en la
+  nube**, no una captura en directo.
 - No se exponen acciones destructivas como formatear la tarjeta SD. Los botones de otras acciones
   están desactivados por defecto.
 - Las cámaras nuevas que añadas a la cuenta aparecen al recargar la integración.
