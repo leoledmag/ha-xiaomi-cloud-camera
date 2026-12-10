@@ -10,7 +10,8 @@ de los siguientes proyectos:
 
 * go2rtc — https://github.com/AlexxIT/go2rtc
   MIT License, Copyright (c) 2022 Alexey Khit
-  Flujo de login de la cuenta Xiaomi, firma RC4 de la API y protocolo "miss"/CS2 en LAN.
+  Flujo de login de la cuenta Xiaomi, firma RC4 de la API y protocolo "miss"/CS2 (también el
+  port a Python del vídeo integrado en custom_components/xiaomi_cloud_camera/api/cs2.py y miss.py).
 
 * hass-xiaomi-miot — https://github.com/al-one/hass-xiaomi-miot
   Apache License 2.0, Copyright (c) al-one

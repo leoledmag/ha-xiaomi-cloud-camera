@@ -18,6 +18,7 @@ través de la nube de Xiaomi**: no hace falta que Home Assistant esté en la mis
 | Entidades generadas desde la especificación MIoT del modelo | ✅ switch, select, number, text, sensor, binary_sensor, button |
 | Miniatura del último evento de movimiento (nube) | ✅ |
 | Vídeo en directo remoto por P2P/relay (como la app), H.264 + AAC | ✅ Con el complemento **Xiaomi Cloud Streamer** (Home Assistant OS / Supervised) |
+| Vídeo en directo remoto sin complemento (H.265 original, sin audio) | ✅ Integrado; cualquier instalación. Necesita un navegador o app que reproduzca H.265 |
 | Imagen fija en directo | ✅ Con el complemento (como mucho cada 5 min) |
 | Vídeo en directo con el stream en la nube de Google Home / Alexa | ⚠️ Experimental: solo si Xiaomi lo permite para tu cuenta y modelo |
 
@@ -47,7 +48,12 @@ Requisitos: Home Assistant 2025.1 o posterior.
 
 ### Complemento de vídeo (Home Assistant OS)
 
-El vídeo en directo lo da el complemento **Xiaomi Cloud Streamer**, que se conecta a la cámara
+Sin complemento, la integración ya da el vídeo **integrado**: conecta ella misma con la cámara
+y entrega el vídeo original en **H.265, sin audio**. Se ve en Safari, en Chrome/Edge recientes y
+en la app de Home Assistant; Firefox no reproduce H.265.
+
+Para que se vea en cualquier navegador y con audio, instala el complemento. El vídeo lo da
+entonces el complemento **Xiaomi Cloud Streamer**, que se conecta a la cámara
 por la nube de Xiaomi (igual que la app) y lo convierte a H.264 + AAC para que se vea como
 cualquier otra cámara de Home Assistant.
 
@@ -75,7 +81,7 @@ los identificadores aparecen enmascarados y los diagnósticos ocultan tokens, MA
 | Opción | Por defecto | Descripción |
 |---|---|---|
 | Intervalo de sondeo | 60 s | Cada cuánto se leen las propiedades. Cada sondeo hace **una** petición para todas las cámaras; la lista de dispositivos se refresca cada 5 sondeos. Valores muy bajos pueden provocar bloqueos temporales de la cuenta. |
-| Fuente de vídeo | Automático | `auto` (el complemento si responde; si no, la nube de Google/Alexa), `streamer`, `cloud` o `none`. |
+| Fuente de vídeo | Automático | `auto` (el complemento si responde; si no, el vídeo integrado; si la cámara no es CS2, la nube de Google/Alexa), `streamer` (complemento), `native` (integrado, H.265 sin audio), `cloud` o `none`. |
 | Plantilla de URL del servicio de streaming | `rtsp://127.0.0.1:8655/{stream}` | `{stream}` es `<did>` (SD) o `<did>_hd` (HD). También `{did}`, `{model}`, `{quality}`. |
 | Calidad | SD | `sd`, `hd` o `auto` (= HD). La HD (2K) necesita bastante CPU para la conversión. |
 
@@ -94,7 +100,8 @@ automáticamente. Si pruebas otro modelo, abre una issue con el modelo y el resu
   - Algunas especificaciones declaran un stream para Google Home / Alexa. La integración lo
     intenta, pero Xiaomi puede rechazarlo; en ese caso el atributo `stream_error` de la
     cámara indica el motivo. Otras integraciones han tenido el mismo problema.
-  - El vídeo remoto "como la app" (P2P/relay de CS2) lo da el complemento. Solo para cámaras
+  - El vídeo remoto "como la app" (P2P/relay de CS2) lo da el complemento o, sin él, la propia
+    integración (H.265 sin audio). Solo para cámaras
     CS2 (como `isa.camera.hlc7`); otros protocolos de Xiaomi (TUTK, etc.) no están soportados.
     Detalles en [`docs/cs2-protocol.md`](docs/cs2-protocol.md).
 - Sin complemento, la imagen fija es la del **último evento de movimiento guardado en la
