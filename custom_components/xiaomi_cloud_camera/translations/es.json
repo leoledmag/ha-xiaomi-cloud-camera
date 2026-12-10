@@ -55,7 +55,7 @@
         },
         "data_description": {
           "scan_interval": "Segundos entre lecturas de propiedades. Valores bajos pueden provocar bloqueos temporales de la cuenta.",
-          "streamer_url": "Variables: {did}, {model}, {quality}."
+          "streamer_url": "Variables: {stream} (<did> o <did>_hd), {did}, {model}, {quality}."
         }
       }
     }
@@ -74,7 +74,7 @@
     "stream_mode": {
       "options": {
         "auto": "Automático",
-        "streamer": "Servicio de streaming P2P/relay",
+        "streamer": "Complemento Xiaomi Cloud Streamer (P2P/relay)",
         "cloud": "Stream en la nube de Xiaomi (Google/Alexa)",
         "none": "Sin vídeo (solo miniatura de eventos)"
       }

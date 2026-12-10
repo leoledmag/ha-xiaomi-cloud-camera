@@ -2,26 +2,31 @@
 
 Fuentes de vídeo (opción ``stream_mode``):
 
-- ``streamer``: URL del servicio de streaming P2P/relay (fase 2) según la plantilla configurada.
+- ``streamer``: complemento "Xiaomi Cloud Streamer" (P2P/relay de Xiaomi, H.264 + AAC).
 - ``cloud``: stream en la nube que Xiaomi ofrece para Google Home / Alexa, si la especificación
   del modelo lo declara (``start-hls-stream`` / ``start-rtsp-stream``). No todas las cuentas ni
   modelos lo permiten: si falla se muestra el motivo en el atributo ``stream_error``.
-- ``auto``: prueba ``cloud`` y, si no hay vídeo, usa ``streamer``.
+- ``auto``: usa el complemento si responde; si no, ``cloud``.
 - ``none``: sin vídeo, solo la miniatura del último evento.
 
-La imagen fija es siempre la miniatura del último evento de movimiento guardado en la nube.
+Imagen fija: un fotograma del complemento (cada 5 minutos como mucho, para no tener la cámara
+conectada todo el rato) y, si no hay complemento, la miniatura del último evento de la nube.
 """
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import logging
 import time
 from datetime import datetime
 from typing import Any
+from urllib.parse import quote, urlsplit
 
+import aiohttp
 from homeassistant.components.camera import Camera, CameraEntityFeature
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import XiaomiCameraConfigEntry
@@ -33,10 +38,13 @@ from .const import (
     DEFAULT_QUALITY,
     DEFAULT_STREAMER_URL,
     EVENT_IMAGE_TTL,
+    OLD_STREAMER_URL,
     STREAM_AUTO,
-    STREAM_CLOUD,
     STREAM_NONE,
     STREAM_STREAMER,
+    STREAMER_API_PORT,
+    STREAMER_CHECK_TTL,
+    STREAMER_SNAPSHOT_TTL,
 )
 from .entity import XiaomiCameraEntity
 
@@ -97,6 +105,12 @@ class XiaomiCamera(XiaomiCameraEntity, Camera):
         self._mode = options.get(CONF_STREAM_MODE, STREAM_AUTO)
         self._quality = options.get(CONF_QUALITY, DEFAULT_QUALITY)
         self._streamer_url = options.get(CONF_STREAMER_URL, DEFAULT_STREAMER_URL)
+        if self._streamer_url == OLD_STREAMER_URL:
+            self._streamer_url = DEFAULT_STREAMER_URL
+        self._streamer_ok = False
+        self._streamer_checked = 0.0
+        self._frame: bytes | None = None
+        self._frame_ts = 0.0
         if self._mode != STREAM_NONE:
             self._attr_supported_features = CameraEntityFeature.STREAM
         if self._prop_on and self._prop_on.writable:
@@ -150,6 +164,35 @@ class XiaomiCamera(XiaomiCameraEntity, Camera):
     async def async_camera_image(
         self, width: int | None = None, height: int | None = None
     ) -> bytes | None:
+        if self._mode in (STREAM_AUTO, STREAM_STREAMER) and await self._streamer_available():
+            frame = await self._streamer_frame()
+            if frame:
+                return frame
+        return await self._event_image()
+
+    async def _streamer_frame(self) -> bytes | None:
+        """Fotograma JPEG desde la API de go2rtc del complemento."""
+        if (
+            self._frame
+            and time.monotonic() - self._frame_ts < STREAMER_SNAPSHOT_TTL.total_seconds()
+        ):
+            return self._frame
+        url = streamer_frame_url(self._streamer_url, self.did)
+        if not url:
+            return None
+        self._frame_ts = time.monotonic()  # también en error: no reintentar en cada petición
+        try:
+            session = async_get_clientsession(self.hass)
+            async with session.get(url, timeout=aiohttp.ClientTimeout(total=40)) as resp:
+                if resp.status == 200:
+                    self._frame = await resp.read()
+                else:
+                    _LOGGER.debug("Fotograma de %s: HTTP %s", self.cam.device.model, resp.status)
+        except (aiohttp.ClientError, TimeoutError) as err:
+            _LOGGER.debug("Fotograma de %s: %s", self.cam.device.model, err)
+        return self._frame
+
+    async def _event_image(self) -> bytes | None:
         if self._image and time.monotonic() - self._image_ts < EVENT_IMAGE_TTL.total_seconds():
             return self._image
         client = self.coordinator.client
@@ -172,18 +215,23 @@ class XiaomiCamera(XiaomiCameraEntity, Camera):
             return None
         if self._mode == STREAM_STREAMER:
             return self._streamer_source()
-        url = await self._cloud_stream()
-        if url or self._mode == STREAM_CLOUD:
-            return url
-        return self._streamer_source()
+        if self._mode == STREAM_AUTO and await self._streamer_available():
+            return self._streamer_source()
+        return await self._cloud_stream()
 
     def _streamer_source(self) -> str | None:
         if not self._streamer_url:
             return None
         self._stream_origin = "streamer"
-        return self._streamer_url.format(
-            did=self.did, model=self.cam.device.model, quality=self._quality
-        )
+        return streamer_source(self._streamer_url, self.did, self.cam.device.model, self._quality)
+
+    async def _streamer_available(self) -> bool:
+        """¿Responde el complemento? Se comprueba como mucho cada 30 s."""
+        if time.monotonic() - self._streamer_checked < STREAMER_CHECK_TTL.total_seconds():
+            return self._streamer_ok
+        self._streamer_checked = time.monotonic()
+        self._streamer_ok = await port_open(self._streamer_url)
+        return self._streamer_ok
 
     async def _cloud_stream(self) -> str | None:
         if self._stream_url and time.time() < self._stream_expires:
@@ -244,3 +292,38 @@ def expiration_to_ttl(value: float, now: float | None = None) -> float:
     elif value > 1e9:
         value = value - now
     return max(30.0, value - 10)
+
+
+def streamer_source(template: str, did: str, model: str, quality: str) -> str:
+    """URL del complemento: ``{stream}`` es ``<did>`` (SD) o ``<did>_hd`` (HD y auto)."""
+    stream = did if quality == "sd" else f"{did}_hd"
+    return template.format(stream=stream, did=did, model=model, quality=quality)
+
+
+def streamer_frame_url(template: str, did: str) -> str | None:
+    """URL de un fotograma JPEG en la API de go2rtc, en el mismo host que la URL RTSP."""
+    host = urlsplit(template).hostname
+    if not host:
+        return None
+    if ":" in host:
+        host = f"[{host}]"
+    return f"http://{host}:{STREAMER_API_PORT}/api/frame.jpeg?src={quote(did)}_raw"
+
+
+async def port_open(url: str, wait: float = 2.0) -> bool:
+    """¿Acepta conexiones TCP el host:puerto de la URL?"""
+    try:
+        parts = urlsplit(url)
+        host, port = parts.hostname, parts.port or 554
+    except ValueError:
+        return False
+    if not host:
+        return False
+    try:
+        _, writer = await asyncio.wait_for(asyncio.open_connection(host, port), wait)
+    except (OSError, TimeoutError):
+        return False
+    writer.close()
+    with contextlib.suppress(OSError):
+        await writer.wait_closed()
+    return True

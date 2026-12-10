@@ -29,8 +29,16 @@ STREAM_MODES: Final = [STREAM_AUTO, STREAM_STREAMER, STREAM_CLOUD, STREAM_NONE]
 
 QUALITIES: Final = ["auto", "hd", "sd"]
 DEFAULT_QUALITY: Final = "sd"
-#: Plantilla por defecto del servicio de streaming (fase 2, complemento ``xiaomi-cloud-streamer``).
-DEFAULT_STREAMER_URL: Final = "rtsp://127.0.0.1:8554/{did}?quality={quality}"
+#: Plantilla del complemento "Xiaomi Cloud Streamer" (go2rtc). ``{stream}`` es ``<did>`` (SD) o
+#: ``<did>_hd`` (HD), ya convertidos a H.264 + AAC. También acepta ``{did}``, ``{model}`` y
+#: ``{quality}``.
+DEFAULT_STREAMER_URL: Final = "rtsp://127.0.0.1:8655/{stream}"
+#: Valor por defecto de la versión 0.1.x, se migra al nuevo automáticamente.
+OLD_STREAMER_URL: Final = "rtsp://127.0.0.1:8554/{did}?quality={quality}"
+#: API de go2rtc del complemento, para las imágenes fijas (mismo host que la URL RTSP).
+STREAMER_API_PORT: Final = 11984
+STREAMER_SNAPSHOT_TTL: Final = timedelta(minutes=5)
+STREAMER_CHECK_TTL: Final = timedelta(seconds=30)
 
 PLATFORMS: Final = [
     "binary_sensor",
