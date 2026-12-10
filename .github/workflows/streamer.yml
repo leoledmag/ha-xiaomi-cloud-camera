@@ -1,6 +1,7 @@
 name: Streamer (Go)
 
 on:
+  workflow_dispatch:
   push:
     paths: ["streamer/**", ".github/workflows/streamer.yml"]
   pull_request:
@@ -22,3 +23,29 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
       - run: go build ./cmd/xmcs2probe
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: streamer/go.mod
+          cache-dependency-path: streamer/go.sum
+      - name: Build xmcs2probe for each system
+        working-directory: streamer
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p dist
+          for t in windows/amd64 linux/amd64 linux/arm64 darwin/arm64 darwin/amd64; do
+            os=${t%/*}; arch=${t#*/}; ext=""
+            [ "$os" = windows ] && ext=.exe
+            GOOS=$os GOARCH=$arch go build -trimpath -ldflags="-s -w" \
+              -o "dist/xmcs2probe-$os-$arch$ext" ./cmd/xmcs2probe
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xmcs2probe
+          path: streamer/dist/
