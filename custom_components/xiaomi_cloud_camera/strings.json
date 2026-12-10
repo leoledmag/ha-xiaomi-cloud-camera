@@ -73,8 +73,9 @@
     },
     "stream_mode": {
       "options": {
-        "auto": "Automatic",
+        "auto": "Automatic (add-on → integrated → cloud)",
         "streamer": "Xiaomi Cloud Streamer add-on (P2P/relay)",
+        "native": "Integrated, no add-on (original H.265, no audio)",
         "cloud": "Xiaomi cloud stream (Google/Alexa)",
         "none": "No video (event thumbnail only)"
       }

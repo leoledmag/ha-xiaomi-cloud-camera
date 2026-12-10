@@ -3,10 +3,12 @@
 Fuentes de vídeo (opción ``stream_mode``):
 
 - ``streamer``: complemento "Xiaomi Cloud Streamer" (P2P/relay de Xiaomi, H.264 + AAC).
+- ``native``: la propia integración conecta por P2P/relay y entrega el vídeo original
+  (H.265 en la mayoría de cámaras, sin audio). No necesita complemento.
 - ``cloud``: stream en la nube que Xiaomi ofrece para Google Home / Alexa, si la especificación
   del modelo lo declara (``start-hls-stream`` / ``start-rtsp-stream``). No todas las cuentas ni
   modelos lo permiten: si falla se muestra el motivo en el atributo ``stream_error``.
-- ``auto``: usa el complemento si responde; si no, ``cloud``.
+- ``auto``: el complemento si responde; si no, ``native``; si la cámara no es CS2, ``cloud``.
 - ``none``: sin vídeo, solo la miniatura del último evento.
 
 Imagen fija: un fotograma del complemento (cada 5 minutos como mucho, para no tener la cámara
@@ -40,6 +42,8 @@ from .const import (
     EVENT_IMAGE_TTL,
     OLD_STREAMER_URL,
     STREAM_AUTO,
+    STREAM_CLOUD,
+    STREAM_NATIVE,
     STREAM_NONE,
     STREAM_STREAMER,
     STREAMER_API_PORT,
@@ -47,6 +51,7 @@ from .const import (
     STREAMER_SNAPSHOT_TTL,
 )
 from .entity import XiaomiCameraEntity
+from .native import async_get_server
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -110,6 +115,7 @@ class XiaomiCamera(XiaomiCameraEntity, Camera):
         self._streamer_ok = False
         self._streamer_checked = 0.0
         self._frame: bytes | None = None
+        self._native_error: str | None = None
         self._frame_ts = 0.0
         if self._mode != STREAM_NONE:
             self._attr_supported_features = CameraEntityFeature.STREAM
@@ -134,8 +140,11 @@ class XiaomiCamera(XiaomiCameraEntity, Camera):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         attrs: dict[str, Any] = {"stream_mode": self._mode, "stream_origin": self._stream_origin}
-        if self._stream_error:
-            attrs["stream_error"] = self._stream_error
+        error = self._stream_error
+        if self._stream_origin == STREAM_NATIVE and self._native_error:
+            error = self._native_error
+        if error:
+            attrs["stream_error"] = error
         if self._last_event:
             ts = self._last_event.get("createTime")
             if ts:
@@ -168,6 +177,12 @@ class XiaomiCamera(XiaomiCameraEntity, Camera):
             frame = await self._streamer_frame()
             if frame:
                 return frame
+        if self._stream_origin == STREAM_NATIVE and self.stream and self.stream.available:
+            # Mientras se ve el vídeo integrado, el último fotograma clave del propio stream.
+            with contextlib.suppress(Exception):
+                image = await self.stream.async_get_image(width, height)
+                if image:
+                    return image
         return await self._event_image()
 
     async def _streamer_frame(self) -> bytes | None:
@@ -215,9 +230,27 @@ class XiaomiCamera(XiaomiCameraEntity, Camera):
             return None
         if self._mode == STREAM_STREAMER:
             return self._streamer_source()
-        if self._mode == STREAM_AUTO and await self._streamer_available():
+        if self._mode == STREAM_CLOUD:
+            return await self._cloud_stream()
+        if self._mode == STREAM_NATIVE:
+            return await self._native_source()
+        # auto
+        if await self._streamer_available():
             return self._streamer_source()
+        url = await self._native_source()
+        if url:
+            return url
         return await self._cloud_stream()
+
+    async def _native_source(self) -> str | None:
+        """Vídeo integrado; None si ya se sabe que la cámara no usa CS2."""
+        server = await async_get_server(self.hass)
+        server.register(self.did, self.coordinator.client)
+        self._native_error = server.last_error(self.did)
+        if server.unsupported(self.did):
+            return None
+        self._stream_origin = STREAM_NATIVE
+        return server.url(self.did, self._quality)
 
     def _streamer_source(self) -> str | None:
         if not self._streamer_url:

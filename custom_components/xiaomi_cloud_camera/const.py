@@ -24,8 +24,9 @@ EVENT_IMAGE_TTL: Final = timedelta(seconds=60)
 STREAM_AUTO: Final = "auto"
 STREAM_STREAMER: Final = "streamer"
 STREAM_CLOUD: Final = "cloud"
+STREAM_NATIVE: Final = "native"
 STREAM_NONE: Final = "none"
-STREAM_MODES: Final = [STREAM_AUTO, STREAM_STREAMER, STREAM_CLOUD, STREAM_NONE]
+STREAM_MODES: Final = [STREAM_AUTO, STREAM_STREAMER, STREAM_NATIVE, STREAM_CLOUD, STREAM_NONE]
 
 QUALITIES: Final = ["auto", "hd", "sd"]
 DEFAULT_QUALITY: Final = "sd"
