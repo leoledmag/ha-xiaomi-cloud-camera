@@ -1,0 +1,105 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "小米账号",
+        "description": "非官方集成，与小米无关。使用小米 / 米家账号登录，并选择摄像头注册所在的服务器区域（与米家 App 中相同）。不会保存密码。",
+        "data": {
+          "username": "邮箱、手机号或小米 ID",
+          "password": "密码",
+          "region": "服务器区域"
+        }
+      },
+      "captcha": {
+        "title": "验证码",
+        "description": "小米要求输入图形验证码：\n\n{captcha_img}",
+        "data": {
+          "captcha": "图片中的字符"
+        }
+      },
+      "verify": {
+        "title": "两步验证",
+        "description": "小米已通过{method}向 {target} 发送验证码。",
+        "data": {
+          "code": "验证码"
+        }
+      },
+      "reauth_confirm": {
+        "title": "会话已过期",
+        "description": "{username} 的小米会话已过期，请重新输入密码。",
+        "data": {
+          "password": "密码"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "账号信息或验证码错误。",
+      "cannot_connect": "无法连接到小米服务器。",
+      "login_failed": "小米拒绝了登录，请查看日志。"
+    },
+    "abort": {
+      "already_configured": "该账号和区域已配置。",
+      "reauth_successful": "会话已更新。",
+      "wrong_account": "您登录了另一个账号。"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "选项",
+        "description": "无需其他组件即可观看实时视频（原始 H.265，无声音）。为获得最佳体验，请安装 Xiaomi Cloud Streamer 加载项：它将视频转换为带声音的 H.264，可在任何浏览器和设备上播放。",
+        "data": {
+          "scan_interval": "轮询间隔",
+          "stream_mode": "视频来源",
+          "streamer_url": "流媒体服务 URL 模板",
+          "quality": "画质"
+        },
+        "data_description": {
+          "scan_interval": "读取属性的间隔秒数。数值过低可能导致账号被暂时限制。",
+          "stream_mode": "“自动”在加载项运行时使用加载项，否则使用内置视频。内置视频为无声音的 H.265，无法在 Firefox 中播放；加载项可解决这两个问题。",
+          "streamer_url": "仅用于加载项。变量：{stream}（摄像头 ID，高清加 _hd）、{did}、{model}、{quality}。",
+          "quality": "高清（2K）占用更多带宽，使用加载项时转码也会占用更多 CPU。"
+        }
+      }
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "cn": "中国大陆 (cn)",
+        "de": "欧洲 (de)",
+        "i2": "印度 (i2)",
+        "ru": "俄罗斯 (ru)",
+        "sg": "新加坡 (sg)",
+        "us": "美国 (us)"
+      }
+    },
+    "stream_mode": {
+      "options": {
+        "auto": "自动（加载项 → 内置 → 云端）",
+        "streamer": "Xiaomi Cloud Streamer 加载项（H.264 + 声音，推荐）",
+        "native": "内置，无需加载项（原始 H.265，无声音）",
+        "cloud": "小米云端视频流（Google/Alexa）",
+        "none": "无视频（仅事件缩略图）"
+      }
+    },
+    "quality": {
+      "options": {
+        "auto": "自动",
+        "hd": "HD",
+        "sd": "SD"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cloud_status": {
+        "name": "云端状态",
+        "state": {
+          "online": "在线",
+          "offline": "离线"
+        }
+      }
+    }
+  }
+}

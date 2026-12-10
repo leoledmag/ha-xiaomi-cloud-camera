@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Cuenta Xiaomi",
-        "description": "Inicia sesión con tu cuenta Xiaomi / Mi Home. Elige la región del servidor donde están registradas tus cámaras (la misma que en la app Xiaomi Home). La contraseña no se guarda.",
+        "description": "Integración no oficial, sin relación con Xiaomi. Inicia sesión con tu cuenta Xiaomi / Mi Home y elige la región del servidor donde están registradas tus cámaras (la misma que en la app Xiaomi Home). La contraseña no se guarda.",
         "data": {
           "username": "Correo, teléfono o ID de Xiaomi",
           "password": "Contraseña",
@@ -47,6 +47,7 @@
     "step": {
       "init": {
         "title": "Opciones",
+        "description": "El vídeo en directo funciona sin nada más (H.265 original, sin audio). Para la mejor experiencia instala el complemento Xiaomi Cloud Streamer: convierte el vídeo a H.264 con audio para que se vea en cualquier navegador y dispositivo.",
         "data": {
           "scan_interval": "Intervalo de sondeo",
           "stream_mode": "Fuente de vídeo",
@@ -55,7 +56,9 @@
         },
         "data_description": {
           "scan_interval": "Segundos entre lecturas de propiedades. Valores bajos pueden provocar bloqueos temporales de la cuenta.",
-          "streamer_url": "Variables: {stream} (id de la cámara, más _hd en HD), {did}, {model}, {quality}."
+          "stream_mode": "Automático usa el complemento si está en marcha y, si no, el vídeo integrado. El vídeo integrado es H.265 sin audio y no se ve en Firefox; el complemento resuelve ambas cosas.",
+          "streamer_url": "Solo para el complemento. Variables: {stream} (id de la cámara, más _hd en HD), {did}, {model}, {quality}.",
+          "quality": "HD (2K) usa más ancho de banda y, con el complemento, más CPU para la conversión."
         }
       }
     }
@@ -74,7 +77,7 @@
     "stream_mode": {
       "options": {
         "auto": "Automático (complemento → integrado → nube)",
-        "streamer": "Complemento Xiaomi Cloud Streamer (P2P/relay)",
+        "streamer": "Complemento Xiaomi Cloud Streamer (H.264 + audio, recomendado)",
         "native": "Integrado, sin complemento (H.265 original, sin audio)",
         "cloud": "Stream en la nube de Xiaomi (Google/Alexa)",
         "none": "Sin vídeo (solo miniatura de eventos)"

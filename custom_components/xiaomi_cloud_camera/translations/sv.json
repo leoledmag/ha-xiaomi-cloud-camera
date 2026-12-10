@@ -1,0 +1,105 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Xiaomi-konto",
+        "description": "Inofficiell integration utan koppling till Xiaomi. Logga in med ditt Xiaomi- / Mi Home-konto och välj serverregionen där dina kameror är registrerade (samma som i appen Xiaomi Home). Lösenordet sparas inte.",
+        "data": {
+          "username": "E-post, telefon eller Xiaomi-ID",
+          "password": "Lösenord",
+          "region": "Serverregion"
+        }
+      },
+      "captcha": {
+        "title": "Captcha",
+        "description": "Xiaomi ber dig lösa en captcha:\n\n{captcha_img}",
+        "data": {
+          "captcha": "Tecken i bilden"
+        }
+      },
+      "verify": {
+        "title": "Tvåstegsverifiering",
+        "description": "Xiaomi har skickat en verifieringskod via {method} till {target}.",
+        "data": {
+          "code": "Verifieringskod"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sessionen har gått ut",
+        "description": "Xiaomi-sessionen för {username} har gått ut. Ange lösenordet igen.",
+        "data": {
+          "password": "Lösenord"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Fel inloggningsuppgifter eller verifieringskod.",
+      "cannot_connect": "Kan inte ansluta till Xiaomis servrar.",
+      "login_failed": "Xiaomi nekade inloggningen. Kontrollera loggen."
+    },
+    "abort": {
+      "already_configured": "Det här kontot och den här regionen är redan konfigurerade.",
+      "reauth_successful": "Sessionen förnyad.",
+      "wrong_account": "Du loggade in med ett annat konto."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Alternativ",
+        "description": "Livevideo fungerar utan tillägg (original H.265, utan ljud). För bästa upplevelse, installera tillägget Xiaomi Cloud Streamer: det konverterar videon till H.264 med ljud så att den spelas i alla webbläsare och enheter.",
+        "data": {
+          "scan_interval": "Avläsningsintervall",
+          "stream_mode": "Videokälla",
+          "streamer_url": "URL-mall för strömningstjänsten",
+          "quality": "Kvalitet"
+        },
+        "data_description": {
+          "scan_interval": "Sekunder mellan avläsningar. Låga värden kan tillfälligt spärra kontot.",
+          "stream_mode": "Automatiskt använder tillägget när det körs, annars den inbyggda videon. Den inbyggda videon är H.265 utan ljud och spelas inte i Firefox; tillägget löser båda.",
+          "streamer_url": "Endast för tillägget. Variabler: {stream} (kamerans ID, plus _hd för HD), {did}, {model}, {quality}.",
+          "quality": "HD (2K) använder mer bandbredd och, med tillägget, mer CPU för konverteringen."
+        }
+      }
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "cn": "Kina (cn)",
+        "de": "Europa (de)",
+        "i2": "Indien (i2)",
+        "ru": "Ryssland (ru)",
+        "sg": "Singapore (sg)",
+        "us": "USA (us)"
+      }
+    },
+    "stream_mode": {
+      "options": {
+        "auto": "Automatiskt (tillägg → inbyggd → moln)",
+        "streamer": "Tillägget Xiaomi Cloud Streamer (H.264 + ljud, rekommenderas)",
+        "native": "Inbyggd, utan tillägg (original H.265, utan ljud)",
+        "cloud": "Xiaomis molnström (Google/Alexa)",
+        "none": "Ingen video (endast händelsebilder)"
+      }
+    },
+    "quality": {
+      "options": {
+        "auto": "Automatisk",
+        "hd": "HD",
+        "sd": "SD"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cloud_status": {
+        "name": "Molnstatus",
+        "state": {
+          "online": "Ansluten",
+          "offline": "Frånkopplad"
+        }
+      }
+    }
+  }
+}
