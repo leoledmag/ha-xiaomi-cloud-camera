@@ -53,6 +53,7 @@ class XiaomiDevice:
     firmware: str | None = None
     mac: str | None = None
     local_ip: str | None = None
+    shared: bool = False
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
 
     @property
@@ -64,7 +65,7 @@ class XiaomiDevice:
         )
 
     @classmethod
-    def from_api(cls, data: dict[str, Any]) -> XiaomiDevice:
+    def from_api(cls, data: dict[str, Any], *, shared: bool = False) -> XiaomiDevice:
         extra = data.get("extra") or {}
         return cls(
             did=str(data.get("did")),
@@ -75,6 +76,7 @@ class XiaomiDevice:
             firmware=extra.get("fw_version"),
             mac=data.get("mac"),
             local_ip=data.get("localip"),
+            shared=shared,
             raw=data,
         )
 
@@ -191,6 +193,7 @@ class XiaomiCloudClient:
     # ------------------------------------------------------------ Dispositivos
 
     async def get_devices(self) -> list[XiaomiDevice]:
+        """Own devices plus those in homes other accounts share with this one."""
         result = await self.app_request(
             "/home/device_list",
             {
@@ -200,7 +203,68 @@ class XiaomiCloudClient:
                 "support_smart_home": True,
             },
         )
-        return [XiaomiDevice.from_api(d) for d in (result or {}).get("list") or []]
+        devices: dict[str, XiaomiDevice] = {}
+        for d in (result or {}).get("list") or []:
+            dev = XiaomiDevice.from_api(d)
+            devices[dev.did] = dev
+
+        # Shared devices are not in device_list: they are listed per shared home. A failure here
+        # must not hide the account's own devices.
+        try:
+            homes = await self._shared_homes()
+            for home_id, owner in homes:
+                for d in await self._home_devices(home_id, owner):
+                    if str(d.get("did")) not in devices:
+                        dev = XiaomiDevice.from_api(d, shared=True)
+                        devices[dev.did] = dev
+        except (XiaomiApiError, XiaomiConnectionError) as err:
+            _LOGGER.warning("No se pudieron leer los dispositivos compartidos: %s", err)
+        return list(devices.values())
+
+    async def _shared_homes(self) -> list[tuple[int, int]]:
+        """(home_id, owner) of every home that belongs to another account."""
+        own = str(self.credentials.user_id)
+        homes: dict[tuple[int, int], None] = {}
+
+        res = await self.app_request(
+            "/v2/homeroom/gethome",
+            {"fg": True, "fetch_share": True, "fetch_share_dev": True, "limit": 300, "app_ver": 7},
+        )
+        for h in (res or {}).get("homelist") or []:
+            if h.get("id") and h.get("uid") and str(h["uid"]) != own:
+                homes[(int(h["id"]), int(h["uid"]))] = None
+
+        res = await self.app_request(
+            "/v2/user/get_device_cnt", {"fetch_own": True, "fetch_share": True}
+        )
+        for h in ((res or {}).get("share") or {}).get("share_family") or []:
+            if h.get("home_id") and h.get("home_owner"):
+                homes[(int(h["home_id"]), int(h["home_owner"]))] = None
+
+        _LOGGER.debug("Hogares compartidos con esta cuenta: %d", len(homes))
+        return list(homes)
+
+    async def _home_devices(self, home_id: int, owner: int) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        start_did = ""
+        for _ in range(20):  # 20 pages x 300: plenty, and no endless loop
+            res = await self.app_request(
+                "/v2/home/home_device_list",
+                {
+                    "home_owner": owner,
+                    "home_id": home_id,
+                    "limit": 300,
+                    "start_did": start_did,
+                    "get_split_device": False,
+                    "support_smart_home": True,
+                },
+            )
+            res = res or {}
+            out.extend(res.get("device_info") or [])
+            start_did = res.get("max_did") or ""
+            if not (res.get("has_more") and start_did):
+                break
+        return out
 
     async def get_cameras(self) -> list[XiaomiDevice]:
         return [d for d in await self.get_devices() if d.is_camera]
