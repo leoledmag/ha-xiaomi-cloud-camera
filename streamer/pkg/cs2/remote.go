@@ -82,10 +82,26 @@ type handshaker struct {
 	serverEnc  *bool // nil = unknown
 	candidates []*net.UDPAddr
 	peerEnc    map[string]bool
+	wanPorts   map[int]bool
+	logged     map[string]bool
+	relays     int
+}
+
+// once reports true the first time key is seen (to avoid repeating the same log line).
+func (h *handshaker) once(key string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.logged[key] {
+		return false
+	}
+	h.logged[key] = true
+	return true
 }
 
 func (h *handshaker) run(ctx context.Context) (*peerConn, error) {
 	h.peerEnc = map[string]bool{}
+	h.wanPorts = map[int]bool{}
+	h.logged = map[string]bool{}
 	Logf("cs2: connecting to %s through %d servers (crypt key: %v)",
 		h.did.Masked(), len(h.servers), h.cipher.Enabled())
 
@@ -118,7 +134,9 @@ func (h *handshaker) run(ctx context.Context) (*peerConn, error) {
 		}
 
 		fromServer := h.isServer(from)
-		Logf("cs2: <- %s from %s (%d bytes, encrypted %v)", MsgName(typ), h.who(from, fromServer), len(payload), enc)
+		if h.once(fmt.Sprintf("%d %s", typ, from)) {
+			Logf("cs2: <- %s from %s (%d bytes, encrypted %v)", MsgName(typ), h.who(from, fromServer), len(payload), enc)
+		}
 
 		switch typ {
 		case MsgHelloAck:
@@ -127,13 +145,18 @@ func (h *handshaker) run(ctx context.Context) (*peerConn, error) {
 			h.serverEnc = &enc
 			h.mu.Unlock()
 			if wan, err := UnmarshalAddr(payload); err == nil {
+				h.mu.Lock()
+				h.wanPorts[wan.Port] = true
+				h.mu.Unlock()
 				Logf("cs2: public address seen by the server: %s", maskAddr(wan))
 			}
 		case MsgP2PReqAck:
 			h.mu.Lock()
 			h.serverEnc = &enc
 			h.mu.Unlock()
-			Logf("cs2: P2P_REQ_ACK payload %s", hex.EncodeToString(payload))
+			if h.once("p2preqack " + hex.EncodeToString(payload)) {
+				Logf("cs2: P2P_REQ_ACK payload %s", hex.EncodeToString(payload))
+			}
 		case MsgPunchTo:
 			addr, err := UnmarshalAddr(payload)
 			if err != nil {
@@ -164,6 +187,19 @@ func (h *handshaker) run(ctx context.Context) (*peerConn, error) {
 			return &peerConn{UDPConn: h.sock, addr: from, cipher: h.cipher, encrypt: enc}, nil
 		case MsgAlive:
 			h.sendTo(from, Packet(MsgAliveAck, nil), &enc)
+		case MsgListReqAck:
+			// Relay list (layout not confirmed yet): log it whole so the relay can be built from
+			// real data. It holds addresses of CS2 relay servers, not of the user.
+			h.mu.Lock()
+			h.relays++
+			h.mu.Unlock()
+			if h.once("lst " + hex.EncodeToString(payload)) {
+				Logf("cs2: LST_REQ_ACK payload (%d bytes): %s", len(payload), hex.EncodeToString(payload))
+			}
+		default:
+			if fromServer && h.once(fmt.Sprintf("raw %d", typ)) {
+				Logf("cs2: server message %s payload: %s", MsgName(typ), hex.EncodeToString(payload))
+			}
 		}
 	}
 }
@@ -177,7 +213,12 @@ func (h *handshaker) timeoutError() error {
 	case len(h.candidates) == 0:
 		return errors.New("cs2: the servers did not give the camera address (camera offline, wrong DID, or the request needs a DSK/licence)")
 	default:
-		return fmt.Errorf("cs2: hole punching failed with %d candidate addresses (relay is not implemented yet)", len(h.candidates))
+		nat := ""
+		if len(h.wanPorts) > 1 {
+			nat = fmt.Sprintf("; your network looks like symmetric NAT (%d different public ports seen by the servers), which blocks direct P2P", len(h.wanPorts))
+		}
+		return fmt.Errorf("cs2: hole punching failed with %d candidate addresses, %d relay-list answers%s (relay is not implemented yet)",
+			len(h.candidates), h.relays, nat)
 	}
 }
 
@@ -201,6 +242,13 @@ func (h *handshaker) sender(done <-chan struct{}) {
 		}
 		for _, c := range cands {
 			h.punch(c)
+		}
+		// Ask for the relay list once punching has had a few seconds (data gathering for the
+		// relay implementation).
+		if len(cands) > 0 && i >= 5 && i%3 == 0 {
+			for _, s := range h.servers {
+				h.sendServer(s, Packet(MsgListReq1, h.did.Bytes()))
+			}
 		}
 
 		select {

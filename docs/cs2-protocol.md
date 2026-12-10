@@ -103,7 +103,19 @@ Cabecera: `F1 tipo longitud(BE16)`.
 
 **[binario] [test]**. Contra los servidores reales: **[sin verificar]**.
 
-## 7. Lo que falta o es incierto
+## 6b. Primera prueba real (isa.camera.hlc7, 10/12/2026)
+
+**[verificado con los servidores reales]**
+- `miss_get_vendor` devuelve vendor 4 (CS2), un DID `XMSYDEA-…` y un `init_string` de 76
+  caracteres **sin clave** (`:` vacío): el tráfico va **sin cifrar**.
+- El decodificador da 3 servidores (Google Cloud, UDP 32100) y los tres responden a `HELLO`.
+- `P2P_REQ` funciona tal cual (sin DSK): `P2P_REQ_ACK` con payload `00000000` y dos `PUNCH_TO`
+  (dirección pública y dirección LAN de la cámara, el mismo puerto en ambas).
+- La cámara no llega a contestar a los `PUNCH_PKT`. Cada servidor vio un puerto público distinto
+  del cliente (NAT simétrico en la red del cliente), así que el hole punching no puede funcionar
+  desde esa red: hace falta el relay.
+
+
 
 - **Relay (`RLY_*`)**: no está implementado. Sin él, la conexión falla si las dos redes usan NAT
   simétrico (habitual en CGNAT o redes móviles). Las estructuras están arriba, pero sin una
