@@ -1,0 +1,24 @@
+name: Xiaomi Cloud Streamer
+version: "0.2.0"
+slug: xiaomi_cloud_streamer
+description: Vídeo en directo de cámaras Xiaomi por la nube (P2P/relay), como la app Mi Home
+url: https://github.com/leoledmag/ha-xiaomi-cloud-camera
+arch:
+  - aarch64
+  - amd64
+init: false
+startup: services
+boot: auto
+host_network: true
+video: true
+map:
+  - type: homeassistant_config
+    read_only: true
+options:
+  expose_lan: false
+  hardware: false
+  log_level: info
+schema:
+  expose_lan: bool
+  hardware: bool
+  log_level: list(trace|debug|info|warn|error)
