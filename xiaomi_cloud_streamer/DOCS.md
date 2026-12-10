@@ -4,6 +4,9 @@ Vídeo en directo de las cámaras Xiaomi **a través de la nube de Xiaomi** (P2P
 app Xiaomi Home), aunque la cámara esté en otra red. El vídeo se convierte a **H.264 + AAC** para
 que funcione como cualquier cámara de Home Assistant: panel, vista en directo, grabación…
 
+> Sin este complemento, la integración ya puede dar el vídeo **integrado** (H.265 original, sin
+> audio). El complemento añade la conversión a H.264 + AAC para que se vea en cualquier navegador.
+
 ## Requisitos
 
 - La integración **Xiaomi Cloud Camera** instalada y configurada (el complemento usa su sesión;

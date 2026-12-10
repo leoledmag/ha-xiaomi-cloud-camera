@@ -1,11 +1,41 @@
-# Xiaomi Cloud Camera para Home Assistant
+<p align="center">
+  <img src="assets/icon.png" alt="Xiaomi Cloud Camera" width="128">
+</p>
 
-> ⚠️ **Proyecto no oficial.** No está afiliado, autorizado ni respaldado por Xiaomi. Úsalo solo
-> con tus propios dispositivos y tu propia cuenta. Xiaomi puede cambiar su API en cualquier
-> momento y dejar de funcionar sin aviso.
+<h1 align="center">Xiaomi Cloud Camera para Home Assistant</h1>
 
-Integración personalizada (instalable con HACS) para cámaras Xiaomi / Mi Home que funciona **a
-través de la nube de Xiaomi**: no hace falta que Home Assistant esté en la misma red que la cámara.
+<p align="center">
+  <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5.svg" alt="HACS"></a>
+  <a href="https://github.com/leoledmag/ha-xiaomi-cloud-camera/releases"><img src="https://img.shields.io/github/v/release/leoledmag/ha-xiaomi-cloud-camera" alt="Versión"></a>
+  <a href="https://github.com/leoledmag/ha-xiaomi-cloud-camera/actions/workflows/validate.yml"><img src="https://github.com/leoledmag/ha-xiaomi-cloud-camera/actions/workflows/validate.yml/badge.svg" alt="Validación"></a>
+  <a href="https://github.com/leoledmag/ha-xiaomi-cloud-camera/actions/workflows/tests.yml"><img src="https://github.com/leoledmag/ha-xiaomi-cloud-camera/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/leoledmag/ha-xiaomi-cloud-camera" alt="Licencia"></a>
+</p>
+
+Cámaras Xiaomi / Mi Home en Home Assistant **a través de la nube de Xiaomi**, como en la app:
+controles, estado y **vídeo en directo remoto**, aunque la cámara esté en otra red.
+
+> [!WARNING]
+> **Proyecto no oficial.** No está afiliado, autorizado ni respaldado por Xiaomi. Úsalo solo con
+> tus propios dispositivos y tu propia cuenta. Xiaomi puede cambiar su API sin aviso.
+
+> **English:** unofficial Home Assistant integration for Xiaomi / Mi Home cameras through the
+> Xiaomi cloud. Log in from the UI, control camera settings (MIoT) and watch live video remotely
+> over Xiaomi's P2P/relay network: built in (H.265, no audio) or with the optional
+> *Xiaomi Cloud Streamer* add-on (H.264 + AAC, plays everywhere). Documentation below is in Spanish.
+
+## Contenido
+
+- [Qué hace](#qué-hace)
+- [Instalación](#instalación)
+- [Configuración](#configuración)
+- [Vídeo en directo](#vídeo-en-directo)
+- [Modelos probados](#modelos-probados)
+- [Limitaciones](#limitaciones)
+- [Problemas frecuentes](#problemas-frecuentes)
+- [Privacidad y seguridad](#privacidad-y-seguridad)
+- [Desarrollo](#desarrollo)
+- [Créditos y licencia](#créditos-y-licencia)
 
 ## Qué hace
 
@@ -13,111 +43,150 @@ través de la nube de Xiaomi**: no hace falta que Home Assistant esté en la mis
 |---|---|
 | Inicio de sesión desde la interfaz (usuario y contraseña, región) | ✅ |
 | Captcha y verificación en dos pasos (SMS o correo) | ✅ |
-| Reautenticación cuando caduca la sesión | ✅ (renovación automática con `passToken`; si falla, pide la contraseña) |
-| Un dispositivo por cámara (modelo, firmware, estado online) | ✅ |
-| Entidades generadas desde la especificación MIoT del modelo | ✅ switch, select, number, text, sensor, binary_sensor, button |
-| Miniatura del último evento de movimiento (nube) | ✅ |
-| Vídeo en directo remoto por P2P/relay (como la app), H.264 + AAC | ✅ Con el complemento **Xiaomi Cloud Streamer** (Home Assistant OS / Supervised) |
-| Vídeo en directo remoto sin complemento (H.265 original, sin audio) | ✅ Integrado; cualquier instalación. Necesita un navegador o app que reproduzca H.265 |
-| Imagen fija en directo | ✅ Con el complemento (como mucho cada 5 min) |
-| Vídeo en directo con el stream en la nube de Google Home / Alexa | ⚠️ Experimental: solo si Xiaomi lo permite para tu cuenta y modelo |
+| Renovación automática de la sesión; si caduca, pide la contraseña | ✅ |
+| Cámaras propias **y compartidas contigo** | ✅ |
+| Un dispositivo por cámara (modelo, firmware, estado en la nube) | ✅ |
+| Entidades generadas desde la especificación MIoT del modelo | ✅ interruptores, selectores, números, textos, sensores, botones |
+| Vídeo en directo remoto (P2P/relay de Xiaomi) **sin complemento** | ✅ H.265 original, sin audio |
+| Vídeo en directo remoto con el complemento **Xiaomi Cloud Streamer** | ✅ H.264 + AAC, se ve en cualquier navegador |
+| Imagen fija | ✅ del vídeo en directo, o miniatura del último evento de movimiento |
+| Stream en la nube de Google Home / Alexa | ⚠️ Experimental: solo si Xiaomi lo permite para tu cuenta y modelo |
+| Diagnósticos descargables (sin tokens ni datos personales) | ✅ |
 
-Ejemplos de entidades para la **Mi Camera 2K Magnetic Mount** (`isa.camera.hlc7`):
-encendido de la cámara, visión nocturna (Off/On/Auto), marca de agua de hora, modo de grabación,
-rotación de imagen, luz indicadora, detección de movimiento, intervalo de alarma, sensibilidad,
-horario de detección, estado y espacio de la tarjeta SD, y botones de acciones del fabricante.
+Ejemplo de entidades de la **Mi Camera 2K Magnetic Mount** (`isa.camera.hlc7`): encendido,
+visión nocturna (Off/On/Auto), marca de agua de hora, modo de grabación, rotación de imagen, luz
+indicadora, detección de movimiento, intervalo de alarma, sensibilidad, horario de detección,
+estado y espacio de la tarjeta SD.
 
 ## Instalación
 
+Requisitos: Home Assistant **2025.1** o posterior (el logotipo de la integración se muestra desde
+la 2026.3).
+
 ### HACS (recomendado)
 
-1. HACS → menú ⋮ → *Repositorios personalizados*.
-2. Añade `https://github.com/leoledmag/ha-xiaomi-cloud-camera`, categoría **Integración**.
-3. Instala **Xiaomi Cloud Camera** y reinicia Home Assistant.
+[![Abrir en HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=leoledmag&repository=ha-xiaomi-cloud-camera&category=integration)
 
-> HACS solo puede descargar repositorios **públicos**. Si el repositorio es privado, usa la
-> instalación manual.
+1. Pulsa el botón de arriba, o en HACS → ⋮ → *Repositorios personalizados* añade
+   `https://github.com/leoledmag/ha-xiaomi-cloud-camera` con la categoría **Integración**.
+2. Instala **Xiaomi Cloud Camera** y reinicia Home Assistant.
 
 ### Manual
 
-1. Copia `custom_components/xiaomi_cloud_camera` en la carpeta `config/custom_components/` de tu
-   Home Assistant.
-2. Reinicia Home Assistant.
-
-Requisitos: Home Assistant 2025.1 o posterior.
-
-### Complemento de vídeo (Home Assistant OS)
-
-Sin complemento, la integración ya da el vídeo **integrado**: conecta ella misma con la cámara
-y entrega el vídeo original en **H.265, sin audio**. Se ve en Safari, en Chrome/Edge recientes y
-en la app de Home Assistant; Firefox no reproduce H.265.
-
-Para que se vea en cualquier navegador y con audio, instala el complemento. El vídeo lo da
-entonces el complemento **Xiaomi Cloud Streamer**, que se conecta a la cámara
-por la nube de Xiaomi (igual que la app) y lo convierte a H.264 + AAC para que se vea como
-cualquier otra cámara de Home Assistant.
-
-1. Instala y configura primero la integración (arriba).
-2. *Ajustes → Complementos → Tienda de complementos → ⋮ → Repositorios*, añade
-   `https://github.com/leoledmag/ha-xiaomi-cloud-camera`.
-3. Instala **Xiaomi Cloud Streamer** (la primera vez compila; tarda unos minutos) e inícialo.
-4. Listo: con la fuente de vídeo en `auto`, la cámara usa el complemento en cuanto responde.
-
-Más detalles en [`xiaomi_cloud_streamer/DOCS.md`](xiaomi_cloud_streamer/DOCS.md).
+1. Descarga `xiaomi_cloud_camera.zip` de la [última versión](https://github.com/leoledmag/ha-xiaomi-cloud-camera/releases/latest).
+2. Descomprímelo en `config/custom_components/xiaomi_cloud_camera/`.
+3. Reinicia Home Assistant.
 
 ## Configuración
 
+[![Añadir integración](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=xiaomi_cloud_camera)
+
 1. *Ajustes → Dispositivos y servicios → Añadir integración → Xiaomi Cloud Camera*.
-2. Introduce tu correo, teléfono o ID de Xiaomi, la contraseña y la **región del servidor**
-   (la misma que tienes en la app Xiaomi Home: `de` para Europa, `cn` para China, etc.).
+2. Introduce tu correo, teléfono o ID de Xiaomi, la contraseña y la **región del servidor** (la
+   misma que en la app Xiaomi Home: `de` para Europa, `cn` para China, etc.).
 3. Si Xiaomi lo pide, resuelve el captcha y/o introduce el código que te llegue por SMS o correo.
 
-**La contraseña no se guarda.** Solo se guardan los tokens de sesión (`passToken`,
-`serviceToken`, `ssecurity`) en el almacenamiento de configuración de Home Assistant. En los logs
-los identificadores aparecen enmascarados y los diagnósticos ocultan tokens, MAC e IPs.
+**La contraseña no se guarda.** Solo se guardan los tokens de sesión en el almacenamiento de
+Home Assistant. En los logs los identificadores aparecen enmascarados.
 
 ### Opciones
 
+*Ajustes → Dispositivos y servicios → Xiaomi Cloud Camera → Configurar*.
+
 | Opción | Por defecto | Descripción |
 |---|---|---|
-| Intervalo de sondeo | 60 s | Cada cuánto se leen las propiedades. Cada sondeo hace **una** petición para todas las cámaras; la lista de dispositivos se refresca cada 5 sondeos. Valores muy bajos pueden provocar bloqueos temporales de la cuenta. |
-| Fuente de vídeo | Automático | `auto` (el complemento si responde; si no, el vídeo integrado; si la cámara no es CS2, la nube de Google/Alexa), `streamer` (complemento), `native` (integrado, H.265 sin audio), `cloud` o `none`. |
-| Plantilla de URL del servicio de streaming | `rtsp://127.0.0.1:8655/{stream}` | `{stream}` es `<did>` (SD) o `<did>_hd` (HD). También `{did}`, `{model}`, `{quality}`. |
-| Calidad | SD | `sd`, `hd` o `auto` (= HD). La HD (2K) necesita bastante CPU para la conversión. |
+| Intervalo de sondeo | 60 s | Cada cuánto se leen las propiedades (una petición para todas las cámaras). Valores muy bajos pueden bloquear temporalmente la cuenta. |
+| Fuente de vídeo | Automático | Ver [Vídeo en directo](#vídeo-en-directo). |
+| Plantilla de URL del servicio de streaming | `rtsp://127.0.0.1:8655/{stream}` | Solo para el complemento. `{stream}` es el id de la cámara (SD) o el id seguido de `_hd` (HD). También `{did}`, `{model}`, `{quality}`. |
+| Calidad | SD | `sd`, `hd` o `auto` (= HD). |
+
+## Vídeo en directo
+
+La integración se conecta a la cámara igual que la app Xiaomi Home: por **P2P** si se puede, o por
+los **servidores relay de Xiaomi** si tu red no lo permite (por ejemplo, con NAT simétrico). Solo
+se conecta mientras alguien está viendo la cámara.
+
+| Fuente de vídeo | Qué necesita | Vídeo | Audio | Navegadores |
+|---|---|---|---|---|
+| **Automático** | — | El complemento si está en marcha; si no, el integrado; si la cámara no es compatible, la nube de Google/Alexa | | |
+| **Integrado** (`native`) | Nada | H.265 original | ❌ | Safari, Chrome/Edge recientes, app de Home Assistant. **No Firefox.** |
+| **Complemento** (`streamer`) | Home Assistant OS o Supervised | H.264 | ✅ AAC | Todos |
+| **Nube** (`cloud`) | Que Xiaomi lo permita | Según Xiaomi | — | — |
+| **Sin vídeo** (`none`) | — | Solo miniatura de eventos | | |
+
+### Complemento Xiaomi Cloud Streamer (opcional)
+
+[![Añadir repositorio de complementos](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fleoledmag%2Fha-xiaomi-cloud-camera)
+
+1. Instala y configura primero la integración.
+2. Pulsa el botón de arriba, o en *Ajustes → Complementos → Tienda de complementos → ⋮ →
+   Repositorios* añade `https://github.com/leoledmag/ha-xiaomi-cloud-camera`.
+3. Instala **Xiaomi Cloud Streamer** (la primera vez compila; tarda unos minutos) e inícialo.
+
+Usa la sesión de la integración (no hay que volver a iniciar sesión) y convierte el vídeo a
+H.264 + AAC. La conversión en HD (2K) necesita bastante CPU; en una Raspberry Pi usa SD. Más
+detalles en [`xiaomi_cloud_streamer/DOCS.md`](xiaomi_cloud_streamer/DOCS.md).
 
 ## Modelos probados
 
 | Modelo | Nombre | Firmware | Controles | Vídeo remoto |
 |---|---|---|---|---|
-| `isa.camera.hlc7` | Mi Camera 2K (Magnetic Mount) | 4.5.6_0280 | ✅ | ✅ por relay (prueba con `xmcs2probe`); complemento pendiente de prueba real |
+| `isa.camera.hlc7` | Mi Camera 2K (Magnetic Mount) | 4.5.6_0280 | ✅ | ✅ por relay |
 
-Cualquier cámara con especificación MIoT publicada debería generar sus entidades
-automáticamente. Si pruebas otro modelo, abre una issue con el modelo y el resultado.
+Cualquier cámara con especificación MIoT publicada debería generar sus entidades. El vídeo
+remoto funciona con cámaras que usan el protocolo **CS2**. Si pruebas otro modelo,
+[cuéntanos el resultado](https://github.com/leoledmag/ha-xiaomi-cloud-camera/issues/new?template=modelo.yml).
 
-## Limitaciones conocidas
+## Limitaciones
 
-- **Vídeo en directo:** Xiaomi no ofrece un endpoint público de vídeo en directo para terceros.
-  - Algunas especificaciones declaran un stream para Google Home / Alexa. La integración lo
-    intenta, pero Xiaomi puede rechazarlo; en ese caso el atributo `stream_error` de la
-    cámara indica el motivo. Otras integraciones han tenido el mismo problema.
-  - El vídeo remoto "como la app" (P2P/relay de CS2) lo da el complemento o, sin él, la propia
-    integración (H.265 sin audio). Solo para cámaras
-    CS2 (como `isa.camera.hlc7`); otros protocolos de Xiaomi (TUTK, etc.) no están soportados.
-    Detalles en [`docs/cs2-protocol.md`](docs/cs2-protocol.md).
-- Sin complemento, la imagen fija es la del **último evento de movimiento guardado en la
-  nube**, no una captura en directo.
-- No se exponen acciones destructivas como formatear la tarjeta SD. Los botones de otras acciones
-  están desactivados por defecto.
-- Las cámaras nuevas que añadas a la cuenta aparecen al recargar la integración.
-- Solo se soporta una región por entrada. Si tienes dispositivos en varias regiones, añade la
-  integración una vez por región.
+- **Solo protocolo CS2** para el vídeo remoto. Las cámaras que usan otros protocolos de Xiaomi
+  (TUTK, Agora, MTP) no tienen vídeo todavía; el atributo `stream_error` lo indica.
+- El vídeo integrado no tiene audio ni conversión: si tu navegador no reproduce H.265, usa el
+  complemento.
+- No se exponen acciones destructivas (como formatear la tarjeta SD). Los botones de funciones
+  del fabricante están desactivados por defecto.
+- Las cámaras nuevas aparecen al recargar la integración (y al reiniciar el complemento).
+- Una región por entrada: si tienes dispositivos en varias regiones, añade la integración una vez
+  por región.
+
+## Problemas frecuentes
+
+<details>
+<summary>No veo el vídeo</summary>
+
+Mira los atributos de la entidad cámara en *Herramientas para desarrolladores → Estados*:
+`stream_origin` indica la fuente usada y `stream_error` el motivo del fallo. Con el vídeo
+integrado, prueba en Chrome, Edge o Safari (Firefox no reproduce H.265) o instala el complemento.
+</details>
+
+<details>
+<summary>«Se han enviado demasiados códigos» al iniciar sesión</summary>
+
+Xiaomi limita los códigos de verificación por día. Espera unas horas y vuelve a intentarlo.
+</details>
+
+<details>
+<summary>Faltan cámaras</summary>
+
+Se listan las cámaras propias y las compartidas contigo en la región elegida. Comprueba que la
+región coincide con la de la app y recarga la integración.
+</details>
+
+<details>
+<summary>Cómo enviar un informe de error</summary>
+
+Activa el registro de depuración en la integración, reproduce el problema y descarga los
+diagnósticos. Abre una [issue](https://github.com/leoledmag/ha-xiaomi-cloud-camera/issues/new/choose)
+con ellos. Revisa que no queden datos personales.
+</details>
 
 ## Privacidad y seguridad
 
 - Las peticiones van solo a servidores de Xiaomi (`account.xiaomi.com`, `*.api.io.mi.com`,
-  `*.smartcamera.api.io.mi.com`) y a `miot-spec.org` (especificaciones públicas, sin datos tuyos).
+  servidores CS2 y relay) y a `miot-spec.org` (especificaciones públicas, sin datos tuyos).
+- El vídeo integrado se sirve solo en `127.0.0.1`, con un puerto y un token aleatorios.
 - No hay telemetría.
-- Si encuentras un problema de seguridad, no lo publiques en una issue: contacta con el autor.
+- Para avisar de un problema de seguridad, sigue [`SECURITY.md`](SECURITY.md).
 
 ## Desarrollo
 
@@ -128,10 +197,15 @@ pytest -q
 ruff check . && ruff format --check .
 ```
 
+El servicio del complemento está en Go, en [`streamer/`](streamer/README.md). El protocolo está
+documentado en [`docs/cs2-protocol.md`](docs/cs2-protocol.md). Lee [`CONTRIBUTING.md`](CONTRIBUTING.md)
+antes de enviar cambios.
+
 ## Créditos y licencia
 
 Licencia **Apache 2.0**. Basado en el trabajo de
 [go2rtc](https://github.com/AlexxIT/go2rtc) (MIT),
 [hass-xiaomi-miot](https://github.com/al-one/hass-xiaomi-miot) (Apache 2.0) y
 [Xiaomi-cloud-tokens-extractor](https://github.com/PiotrMachowski/Xiaomi-cloud-tokens-extractor) (MIT).
-Atribuciones completas en [`NOTICE`](NOTICE).
+Atribuciones completas en [`NOTICE`](NOTICE). "Xiaomi" y "Mi Home" son marcas de sus
+propietarios; el logotipo de este proyecto es original y no usa marcas de Xiaomi.
