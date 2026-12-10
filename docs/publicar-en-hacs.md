@@ -20,15 +20,18 @@ excepciones** (flujo *Validate*).
 
 ## 2. Publicar una versión
 
-HACS exige al menos una **release** de GitHub (no basta una etiqueta):
+HACS exige al menos una **release** de GitHub (no basta una etiqueta).
+
+En GitHub: **Actions → Publicar versión → Run workflow** (rama `main`). El flujo toma la versión
+de `manifest.json`, crea la etiqueta y la release con las notas de `CHANGELOG.md` y adjunta
+`xiaomi_cloud_camera.zip`.
+
+También se puede subir la etiqueta a mano:
 
 ```bash
 git tag 2026.12.0
 git push origin 2026.12.0
 ```
-
-El flujo *Publicar versión* comprueba que coincide con `manifest.json`, crea la release y adjunta
-`xiaomi_cloud_camera.zip`.
 
 ## 3. Pedir la inclusión
 

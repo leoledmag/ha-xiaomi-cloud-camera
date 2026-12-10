@@ -1,8 +1,14 @@
 name: Publicar versión
 
+# Dos formas de publicar:
+# - Actions → «Publicar versión» → Run workflow: usa la versión de manifest.json
+#   y crea la etiqueta y la release desde main.
+# - Subir una etiqueta con la versión (por ejemplo 2026.12.0).
+
 on:
   push:
     tags: ["20*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -12,11 +18,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Comprobar que la versión coincide con la etiqueta
+      - name: Comprobar la versión
         run: |
           version="$(jq -r .version custom_components/xiaomi_cloud_camera/manifest.json)"
-          test "${version}" = "${GITHUB_REF_NAME}" || {
-            echo "manifest.json tiene ${version} y la etiqueta es ${GITHUB_REF_NAME}"; exit 1; }
+          addon="$(sed -n 's/^version: *"\(.*\)"/\1/p' xiaomi_cloud_streamer/config.yaml)"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            test "${version}" = "${GITHUB_REF_NAME}" || {
+              echo "manifest.json tiene ${version} y la etiqueta es ${GITHUB_REF_NAME}"; exit 1; }
+          fi
+          [ "${addon}" = "${version}" ] || echo "::warning::El complemento tiene ${addon} y la integración ${version}"
+          echo "VERSION=${version}" >> "$GITHUB_ENV"
+      - name: Comprobar que no está publicada
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${VERSION}" >/dev/null 2>&1; then
+            echo "::error::La versión ${VERSION} ya está publicada. Sube la versión en manifest.json."; exit 1
+          fi
       - name: Empaquetar la integración
         run: |
           cd custom_components/xiaomi_cloud_camera
@@ -24,13 +42,14 @@ jobs:
           zip -r -q "${GITHUB_WORKSPACE}/xiaomi_cloud_camera.zip" .
       - name: Notas de la versión desde CHANGELOG.md
         run: |
-          v="${GITHUB_REF_NAME}"
-          awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} /^\[/ {f=0} f' CHANGELOG.md > notes.md
-          test -s notes.md || echo "Versión ${GITHUB_REF_NAME}." > notes.md
+          awk -v v="${VERSION}" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## / {f=0} /^\[/ {f=0} f' CHANGELOG.md > notes.md
+          test -s notes.md || echo "Versión ${VERSION}." > notes.md
+          cat notes.md
       - name: Crear la release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "${GITHUB_REF_NAME}" xiaomi_cloud_camera.zip
-          --title "${GITHUB_REF_NAME}" --notes-file notes.md --verify-tag
-          $(case "${GITHUB_REF_NAME}" in *b[0-9]*) echo --prerelease ;; esac)
+        run: |
+          extra=""
+          case "${VERSION}" in *b[0-9]*) extra="--prerelease" ;; esac
+          gh release create "${VERSION}" xiaomi_cloud_camera.zip \
+            --title "${VERSION}" --notes-file notes.md --target "${GITHUB_SHA}" ${extra}
