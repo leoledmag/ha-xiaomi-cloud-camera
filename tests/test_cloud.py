@@ -211,3 +211,104 @@ async def test_get_event_image_decrypts(session) -> None:
 
 def test_aes_rejects_bad_length() -> None:
     assert aes_cbc_decrypt(b"0" * 16, b"0" * 16, b"abc") is None
+
+
+async def test_get_devices_includes_shared_homes(session) -> None:
+    own_uid = CREDS.user_id
+    pages = []
+
+    def device_list(url, data, kwargs):
+        return 200, {
+            "code": 0,
+            "result": {
+                "list": [
+                    {"did": "111", "name": "Mía", "model": "isa.camera.hlc7", "isOnline": True},
+                ]
+            },
+        }
+
+    def gethome(url, data, kwargs):
+        assert data["fetch_share"] is True
+        return 200, {
+            "code": 0,
+            "result": {
+                "homelist": [
+                    {"id": 1, "uid": int(own_uid)},  # own home: skipped
+                    {"id": 2, "uid": 999},  # shared home
+                ]
+            },
+        }
+
+    def device_cnt(url, data, kwargs):
+        return 200, {
+            "code": 0,
+            "result": {
+                "share": {
+                    "share_family": [
+                        {"home_id": 2, "home_owner": 999},  # duplicate of gethome
+                        {"home_id": 3, "home_owner": 888},
+                    ]
+                }
+            },
+        }
+
+    def home_devices(url, data, kwargs):
+        pages.append((data["home_id"], data["home_owner"], data["start_did"]))
+        if data["home_id"] == 2 and data["start_did"] == "":
+            return 200, {
+                "code": 0,
+                "result": {
+                    "device_info": [
+                        {"did": "111", "model": "isa.camera.hlc7"},
+                        {"did": "333", "name": "Tienda", "model": "isa.camera.hlc7"},
+                    ],
+                    "has_more": True,
+                    "max_did": "333",
+                },
+            }
+        if data["home_id"] == 2:
+            return 200, {
+                "code": 0,
+                "result": {
+                    "device_info": [{"did": "444", "model": "chuangmi.camera.ipc019"}],
+                    "has_more": False,
+                },
+            }
+        return 200, {
+            "code": 0,
+            "result": {
+                "device_info": [{"did": "555", "model": "yeelink.light.x"}],
+                "has_more": False,
+            },
+        }
+
+    with aioresponses() as m:
+        m.post(f"{BASE}/home/device_list", callback=server(device_list))
+        m.post(f"{BASE}/v2/homeroom/gethome", callback=server(gethome))
+        m.post(f"{BASE}/v2/user/get_device_cnt", callback=server(device_cnt))
+        m.post(f"{BASE}/v2/home/home_device_list", callback=server(home_devices), repeat=True)
+        devices = await XiaomiCloudClient(session, CREDS, "de").get_devices()
+
+    by_did = {d.did: d for d in devices}
+    assert set(by_did) == {"111", "333", "444", "555"}
+    assert by_did["111"].shared is False
+    assert by_did["333"].shared is True
+    assert sorted(pages) == [(2, 999, ""), (2, 999, "333"), (3, 888, "")]
+
+
+async def test_get_devices_shared_failure_keeps_own(session) -> None:
+    def device_list(url, data, kwargs):
+        return 200, {
+            "code": 0,
+            "result": {"list": [{"did": "111", "model": "isa.camera.hlc7", "isOnline": True}]},
+        }
+
+    def fail(url, data, kwargs):
+        return 200, {"code": -8, "message": "not supported"}
+
+    with aioresponses() as m:
+        m.post(f"{BASE}/home/device_list", callback=server(device_list))
+        m.post(f"{BASE}/v2/homeroom/gethome", callback=server(fail))
+        cameras = await XiaomiCloudClient(session, CREDS, "de").get_cameras()
+
+    assert [c.did for c in cameras] == ["111"]
