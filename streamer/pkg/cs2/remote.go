@@ -287,9 +287,14 @@ func (h *handshaker) run(ctx context.Context) (*peerConn, error) {
 			}
 			h.mu.Unlock()
 			if isNew {
-				Logf("cs2: relay gave port %d (mark %08x); sending RLY_REQ to the servers", port, mark)
+				Logf("cs2: relay gave port %d (mark %08x); sending RLY_REQ to the servers and RLY_PKT to that port", port, mark)
 				for _, s := range h.servers {
 					h.sendServer(s, RlyReq(h.did, target, mark))
+				}
+				// Not seen in the library's client path, but harmless: it opens our NAT towards
+				// the new relay port (needed behind symmetric NAT) and lets the relay pair us by mark.
+				for i := 0; i < 4; i++ {
+					h.sendTo(target, RlyPkt(mark, h.did), &enc)
 				}
 			}
 		case MsgRlyReqAck:
@@ -371,6 +376,7 @@ func (h *handshaker) sender(done <-chan struct{}) {
 			for _, s := range h.servers {
 				h.sendServer(s, RlyReq(h.did, port, pmark))
 			}
+			h.sendTo(port, RlyPkt(pmark, h.did), nil)
 		case host != nil:
 			h.sendTo(host, Packet(MsgRlyPort, nil), nil)
 		case len(list) > 0:
