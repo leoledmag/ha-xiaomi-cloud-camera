@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Go
+/streamer/bin/
+*.test
+
+# Secretos y datos locales: NUNCA subir
+.env
+.env.*
+secrets.yaml
+*.token
+*credentials*.json
+*.pcap
+*.pcapng
+*.apk
+*.so
+*.dex
+
+# Editor / SO
+.vscode/
+.idea/
+.DS_Store
