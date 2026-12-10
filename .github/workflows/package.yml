@@ -13,7 +13,7 @@ jobs:
   package:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The artifact zip holds custom_components/xiaomi_cloud_camera, ready to copy into /config.
       - uses: actions/upload-artifact@v4
         with:
