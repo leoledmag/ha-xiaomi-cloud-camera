@@ -117,7 +117,8 @@ Cabecera: `F1 tipo longitud(BE16)`.
 
 
 
-- **Relay**: implementado según lo anterior, pendiente de confirmar con la cámara.
+- **Relay**: verificado con `isa.camera.hlc7`. Hay que confirmar cuál de los dos caminos
+  conectó (el de `RLY_TO` o el registro propio con `RLY_PORT`), con el log `-v`.
 - **DSK**: PPCS 4.x/5.x puede exigir `P2P_REQ_DSK` con una DSK que no aparece en el
   `init_string`. Si el servidor no contesta a `P2P_REQ`, este es el primer sospechoso.
 - **Expiración**: `vendor_params.expires` indica cuánto dura el `init_string`. Hay que pedir uno
