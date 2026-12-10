@@ -150,9 +150,28 @@ Alternativas descartadas:
 
 ## 3. ¿Hay vídeo en directo servido por la nube (HLS/FLV) sin P2P?
 
-**No para el directo.** No hay ningún endpoint de vídeo en vivo HTTP. **[verificado]** He buscado
-en las cadenas de los 82 DEX y en `libmiss`: lo único "live" es del módulo de directos de compras
-de Youpin, que no tiene que ver. El directo siempre va por `miss` (CS2/TUTK/MTP/Agora).
+**Corrección:** la versión anterior de este informe decía que no había ninguna vía en la nube. No es
+del todo así.
+
+**La app no tiene ningún endpoint de vídeo en directo por HTTP.** **[verificado]** He buscado en las
+cadenas de los 82 DEX y en `libmiss`; lo único "live" es del módulo de directos de compras de
+Youpin. El directo de la app siempre va por `miss` (CS2, TUTK, MTP o Agora).
+
+**Pero la especificación MIoT de `hlc7` sí declara streams en la nube para los asistentes de voz**
+**[verificado en la especificación]**:
+- siid 8 `camera-stream-for-amazon-alexa`: acción 1 `start-rtsp-stream` (entrada piid 2
+  `video-attribute`, salida piid 6 `stream-address`; caducidad en piid 8).
+- siid 9 `camera-stream-for-google-home`: acción 1 `start-hls-stream` (entrada piid 2, salida
+  piid 5).
+
+hass-xiaomi-miot ya intenta estas acciones y, según el usuario, con esta cámara no da vídeo.
+**[sin verificar]** No sabemos aún si:
+- la nube rechaza la acción para cuentas sin la integración de Alexa o Google vinculada,
+- la URL devuelta solo es accesible desde la nube de Amazon o Google, o
+- el firmware no la implementa.
+
+La fase 1 las prueba igualmente (modo `cloud`) y guarda el error en el atributo `stream_error`. Con
+ese dato decidiremos si sirve como alternativa al P2P.
 
 **Sí para grabaciones**, como alternativa o fallback **[verificado]** (app, y lo usa hass-xiaomi-miot):
 - `business.smartcamera.api.io.mi.com`: `common/app/get/eventlist`, `common/app/get/fileIdEvents`,
