@@ -9,7 +9,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import XiaomiCameraConfigEntry
 from .api import MiotAction
-from .entity import XiaomiCameraEntity, iter_actions
+from .entity import XiaomiCameraEntity, icon_for, iter_actions
 
 
 async def async_setup_entry(
@@ -30,6 +30,8 @@ class XiaomiActionButton(XiaomiCameraEntity, ButtonEntity):
         self.action = action
         self._attr_unique_id = f"{did}-a-{action.siid}-{action.aiid}"
         self._attr_name = action.description
+        if icon := icon_for(action.service_name, action.name):
+            self._attr_icon = icon
 
     async def async_press(self) -> None:
         await self.coordinator.async_call_action(self.did, self.action.siid, self.action.aiid)

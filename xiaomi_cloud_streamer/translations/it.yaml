@@ -1,0 +1,10 @@
+configuration:
+  expose_lan:
+    name: "Pubblica RTSP nella rete locale"
+    description: "Permette ad altri dispositivi (VLC, NVR) di aprire rtsp://IP_HA:8655/<ID telecamera>. Senza password: attivalo solo in una rete fidata."
+  hardware:
+    name: "Accelerazione hardware"
+    description: "Usa la GPU (VAAPI / V4L2) per convertire il video in H.264 se disponibile."
+  log_level:
+    name: "Livello di log"
+    description: "debug mostra più dettagli."

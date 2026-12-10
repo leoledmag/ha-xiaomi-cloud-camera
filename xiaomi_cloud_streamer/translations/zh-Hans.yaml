@@ -1,0 +1,10 @@
+configuration:
+  expose_lan:
+    name: "在局域网发布 RTSP"
+    description: "允许其他设备（VLC、NVR）打开 rtsp://HA_IP:8655/<摄像头 ID>。无密码：请仅在可信网络中启用。"
+  hardware:
+    name: "硬件加速"
+    description: "可用时使用 GPU（VAAPI / V4L2）将视频转换为 H.264。"
+  log_level:
+    name: "日志级别"
+    description: "debug 显示更多细节。"

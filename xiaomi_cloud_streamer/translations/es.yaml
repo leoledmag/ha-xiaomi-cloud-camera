@@ -1,10 +1,10 @@
 configuration:
   expose_lan:
-    name: Publicar RTSP en la red local
-    description: Permite ver las cámaras desde otros equipos (VLC, NVR) en rtsp://IP_DE_HA:8655/<did>. Sin contraseña; actívalo solo en una red de confianza.
+    name: "Publicar RTSP en la red local"
+    description: "Permite ver las cámaras desde otros equipos (VLC, NVR) en rtsp://IP_DE_HA:8655/<id de la cámara>. Sin contraseña: actívalo solo en una red de confianza."
   hardware:
-    name: Aceleración por hardware
-    description: Usa la GPU (VAAPI / V4L2) para convertir el vídeo a H.264 si está disponible.
+    name: "Aceleración por hardware"
+    description: "Usa la GPU (VAAPI / V4L2) para convertir el vídeo a H.264 si está disponible."
   log_level:
-    name: Nivel de log
-    description: debug muestra los mensajes de conexión con la cámara.
+    name: "Nivel de log"
+    description: "debug muestra más detalle."

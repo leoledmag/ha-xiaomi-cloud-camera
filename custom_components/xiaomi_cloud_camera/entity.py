@@ -33,6 +33,33 @@ UNITS = {
     "MB": UnitOfInformation.MEGABYTES,
 }
 
+#: Iconos por (servicio, propiedad) de la especificación MIoT; ``None`` = cualquier servicio.
+ICONS = {
+    ("camera-control", "on"): "mdi:cctv",
+    ("camera-control", "image-rollover"): "mdi:rotate-3d-variant",
+    ("camera-control", "night-shot"): "mdi:weather-night",
+    ("camera-control", "time-watermark"): "mdi:clock-outline",
+    ("camera-control", "recording-mode"): "mdi:record-rec",
+    ("camera-control", "wdr-mode"): "mdi:brightness-6",
+    ("indicator-light", "on"): "mdi:led-on",
+    ("memory-card-management", "status"): "mdi:sd",
+    ("memory-card-management", "storage-total-space"): "mdi:harddisk",
+    ("memory-card-management", "storage-free-space"): "mdi:harddisk-plus",
+    ("memory-card-management", "storage-used-space"): "mdi:harddisk-remove",
+    ("motion-detection", "motion-detection"): "mdi:motion-sensor",
+    ("motion-detection", "alarm-interval"): "mdi:timer-outline",
+    ("motion-detection", "detection-sensitivity"): "mdi:tune-variant",
+    ("motion-detection", "motion-detection-start-time"): "mdi:clock-start",
+    ("motion-detection", "motion-detection-end-time"): "mdi:clock-end",
+    (None, "restart-device"): "mdi:restart",
+    (None, "format"): "mdi:sd",
+}
+
+
+def icon_for(service: str, name: str) -> str | None:
+    return ICONS.get((service, name)) or ICONS.get((None, name))
+
+
 #: Servicios cuyas entidades son de diagnóstico / configuración.
 DIAGNOSTIC_SERVICES = {"memory-card-management"}
 CONFIG_SERVICES = {"camera-control", "motion-detection", "indicator-light", "other-functions"}
@@ -81,6 +108,8 @@ class XiaomiPropertyEntity(XiaomiCameraEntity):
         self.prop = prop
         self._attr_unique_id = f"{did}-p-{prop.siid}-{prop.piid}"
         self._attr_name = prop.description
+        if icon := icon_for(prop.service_name, prop.name):
+            self._attr_icon = icon
         if prop.service_name in DIAGNOSTIC_SERVICES:
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
         elif prop.service_name in CONFIG_SERVICES and prop.writable:

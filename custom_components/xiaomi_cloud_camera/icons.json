@@ -1,0 +1,12 @@
+{
+  "entity": {
+    "sensor": {
+      "cloud_status": {
+        "default": "mdi:cloud-check-outline",
+        "state": {
+          "offline": "mdi:cloud-off-outline"
+        }
+      }
+    }
+  }
+}

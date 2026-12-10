@@ -1,0 +1,35 @@
+name: Modelo de cámara
+description: Cuéntanos si tu modelo funciona (o no).
+labels: [modelo]
+body:
+  - type: input
+    id: modelo
+    attributes:
+      label: Modelo
+      description: Aparece en la información del dispositivo en Home Assistant.
+      placeholder: isa.camera.hlc7
+    validations:
+      required: true
+  - type: input
+    id: nombre
+    attributes:
+      label: Nombre comercial
+      placeholder: Mi Camera 2K (Magnetic Mount)
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware
+  - type: checkboxes
+    id: funciona
+    attributes:
+      label: Qué funciona
+      options:
+        - label: Aparece la cámara y sus controles
+        - label: Los controles cambian la cámara
+        - label: Vídeo integrado (sin complemento)
+        - label: Vídeo con el complemento
+  - type: textarea
+    id: notas
+    attributes:
+      label: Notas
+      description: Errores (`stream_error`), entidades que faltan, etc.

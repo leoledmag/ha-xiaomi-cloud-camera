@@ -1,7 +1,7 @@
-name: Xiaomi Cloud Streamer
-version: "0.2.0"
+name: Xiaomi Cloud Streamer (unofficial)
+version: "0.2.1"
 slug: xiaomi_cloud_streamer
-description: Vídeo en directo de cámaras Xiaomi por la nube (P2P/relay), como la app Mi Home
+description: Unofficial. Live video of Xiaomi cameras over the cloud (P2P/relay), converted to H.264 + AAC for every browser
 url: https://github.com/leoledmag/ha-xiaomi-cloud-camera
 arch:
   - aarch64

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Aviso de seguridad
+    url: https://github.com/leoledmag/ha-xiaomi-cloud-camera/security/advisories/new
+    about: Para vulnerabilidades, usa el aviso privado; no abras una issue pública.

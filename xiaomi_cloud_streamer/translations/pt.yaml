@@ -1,0 +1,10 @@
+configuration:
+  expose_lan:
+    name: "Publicar RTSP na rede local"
+    description: "Permite que outros dispositivos (VLC, NVR) abram rtsp://IP_HA:8655/<ID da câmara>. Sem palavra-passe: ative só numa rede de confiança."
+  hardware:
+    name: "Aceleração por hardware"
+    description: "Usa a GPU (VAAPI / V4L2) para converter o vídeo para H.264, se disponível."
+  log_level:
+    name: "Nível de registo"
+    description: "debug mostra mais detalhes."
