@@ -1,0 +1,211 @@
+// Command xmcs2probe is the phase-2 proof of concept: it asks the Xiaomi cloud for a camera's
+// P2P parameters, connects through the CS2 servers (no LAN access) and saves the first video
+// frames to a file.
+//
+// Credentials come from environment variables, never from flags, so they do not end up in the
+// shell history:
+//
+//	XIAOMI_USER_ID     numeric Xiaomi account id
+//	XIAOMI_PASS_TOKEN  passToken of a logged-in session
+//
+// Secrets, the DID and public addresses are masked in the output.
+package main
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log"
+	"os"
+	"os/signal"
+	"strings"
+	"time"
+
+	"github.com/AlexxIT/go2rtc/pkg/xiaomi"
+
+	"github.com/leoledmag/ha-xiaomi-cloud-camera/streamer/pkg/cs2"
+	"github.com/leoledmag/ha-xiaomi-cloud-camera/streamer/pkg/micloud"
+	"github.com/leoledmag/ha-xiaomi-cloud-camera/streamer/pkg/miss"
+)
+
+func main() {
+	var (
+		region     = flag.String("region", "de", "cloud region: cn, de, i2, ru, sg, us")
+		did        = flag.String("did", "", "Xiaomi device id of the camera (from the device list)")
+		quality    = flag.String("quality", "sd", "hd, sd or auto")
+		audio      = flag.Bool("audio", false, "also ask for audio")
+		out        = flag.String("out", "", "file for the raw video (Annex B, .h265 or .h264)")
+		packets    = flag.Int("packets", 300, "number of media packets to read")
+		timeout    = flag.Duration("timeout", 25*time.Second, "handshake timeout")
+		lanHost    = flag.String("lan", "", "connect on the LAN to this camera IP instead (go2rtc method), to compare")
+		decodeOnly = flag.Bool("decode-init", false, "only decode an init string read from stdin")
+		verbose    = flag.Bool("v", false, "log every CS2 message (types and sizes, masked addresses)")
+	)
+	flag.Parse()
+	log.SetFlags(log.Ltime | log.Lmicroseconds)
+	if *verbose {
+		cs2.Logf = log.Printf
+	}
+
+	if *decodeOnly {
+		if err := decodeInit(); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	if err := run(*region, *did, *quality, *audio, *out, *packets, *timeout, *lanHost); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func decodeInit() error {
+	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+	if err != nil && line == "" {
+		return err
+	}
+	init, err := cs2.ParseInitString(strings.TrimSpace(line))
+	if err != nil {
+		return err
+	}
+	fmt.Printf("servers: %v\ncrypt key present: %v (length %d)\n", init.Servers, init.Key != "", len(init.Key))
+	return nil
+}
+
+func run(region, did, quality string, audio bool, out string, packets int, timeout time.Duration, lanHost string) error {
+	userID, passToken := os.Getenv("XIAOMI_USER_ID"), os.Getenv("XIAOMI_PASS_TOKEN")
+	if userID == "" || passToken == "" || did == "" {
+		return errors.New("set XIAOMI_USER_ID and XIAOMI_PASS_TOKEN, and pass -did")
+	}
+
+	log.Printf("1/5 cloud login (user %s, passToken %s)", micloud.Mask(userID), micloud.Mask(passToken))
+	cloud := xiaomi.NewCloud("xiaomiio")
+	if err := cloud.LoginWithToken(userID, passToken); err != nil {
+		return fmt.Errorf("login: %w", err)
+	}
+
+	log.Printf("2/5 miss_get_vendor for did %s", micloud.Mask(did))
+	v, err := micloud.GetVendor(cloud, region, did)
+	if err != nil {
+		return err
+	}
+	log.Printf("    vendor %s, p2p_id %s, init_string %s",
+		micloud.VendorName(v.Vendor), micloud.Mask(v.P2PID), maskInit(v.InitString))
+	if v.Vendor != micloud.VendorCS2 {
+		return fmt.Errorf("the cloud chose vendor %s; this PoC only implements CS2", micloud.VendorName(v.Vendor))
+	}
+
+	var conn *cs2.Conn
+	if lanHost != "" {
+		log.Printf("3/5 CS2 LAN handshake with %s", lanHost)
+		conn, err = cs2.DialLAN(lanHost, "")
+	} else {
+		conn, err = dialRemote(v, timeout)
+	}
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+
+	log.Printf("4/5 MISS login and start (%s, audio %v)", quality, audio)
+	client, err := miss.Login(conn, miss.Keys{
+		ClientPublic: v.ClientPublic, ClientPrivate: v.ClientPrivate,
+		DevicePublic: v.DevicePublic, Sign: v.Sign,
+	})
+	if err != nil {
+		return err
+	}
+	if err = client.StartMedia(quality, audio); err != nil {
+		return err
+	}
+	defer func() { _ = client.StopMedia() }()
+
+	return readMedia(client, out, packets)
+}
+
+func dialRemote(v *micloud.VendorInfo, timeout time.Duration) (*cs2.Conn, error) {
+	init, err := cs2.ParseInitString(v.InitString)
+	if err != nil {
+		return nil, err
+	}
+	devID, err := cs2.ParseDID(v.P2PID)
+	if err != nil {
+		return nil, err
+	}
+	log.Printf("3/5 CS2 remote handshake with %s via %v (crypt key: %v)", devID.Masked(), init.Servers, init.Key != "")
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	return cs2.DialRemote(ctx, cs2.RemoteOptions{DID: devID, Init: init, Timeout: timeout})
+}
+
+func readMedia(client *miss.Client, out string, packets int) error {
+	var f *os.File
+	if out != "" {
+		var err error
+		if f, err = os.Create(out); err != nil {
+			return err
+		}
+		defer f.Close()
+	}
+
+	log.Printf("5/5 reading %d media packets", packets)
+	counts := map[uint32]int{}
+	var bytes int
+	start := time.Now()
+	for i := 0; i < packets; i++ {
+		pkt, err := client.ReadPacket()
+		if err != nil {
+			return err
+		}
+		counts[pkt.CodecID]++
+		if pkt.CodecID == miss.CodecH264 || pkt.CodecID == miss.CodecH265 {
+			bytes += len(pkt.Payload)
+			if f != nil {
+				if _, err = f.Write(pkt.Payload); err != nil {
+					return err
+				}
+			}
+		}
+		if i == 0 {
+			log.Printf("    first packet after %s: codec %s", time.Since(start).Round(time.Millisecond), codecName(pkt.CodecID))
+		}
+	}
+	elapsed := time.Since(start).Seconds()
+	for id, n := range counts {
+		log.Printf("    %s: %d packets", codecName(id), n)
+	}
+	log.Printf("OK: %d video bytes in %.1f s (%.0f kbit/s)", bytes, elapsed, float64(bytes)*8/1000/elapsed)
+	if f != nil {
+		log.Printf("saved to %s (try: ffplay %s)", out, out)
+	}
+	return nil
+}
+
+func codecName(id uint32) string {
+	switch id {
+	case miss.CodecH264:
+		return "H264"
+	case miss.CodecH265:
+		return "H265"
+	case miss.CodecPCMA:
+		return "PCMA"
+	case miss.CodecPCMU:
+		return "PCMU"
+	case miss.CodecPCM:
+		return "PCM"
+	case miss.CodecOPUS:
+		return "OPUS"
+	}
+	return fmt.Sprintf("codec(%d)", id)
+}
+
+// maskInit shows the length of the init string, never its key.
+func maskInit(s string) string {
+	if s == "" {
+		return "(none)"
+	}
+	server, key, _ := strings.Cut(s, ":")
+	return fmt.Sprintf("%d chars + key of %d chars", len(server), len(key))
+}
