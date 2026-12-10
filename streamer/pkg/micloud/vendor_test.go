@@ -58,10 +58,65 @@ func TestBaseURLAndMask(t *testing.T) {
 	}
 }
 
+type routeCloud map[string]func(params string) (string, error)
+
+func (r routeCloud) Request(_, apiURL, params string, _ map[string]string) ([]byte, error) {
+	h, ok := r[apiURL]
+	if !ok {
+		return nil, errors.New("unexpected " + apiURL)
+	}
+	s, err := h(params)
+	return []byte(s), err
+}
+
 func TestGetCameras(t *testing.T) {
-	f := &fakeCloud{answer: `{"list":[{"did":"1","name":"Tienda","model":"isa.camera.hlc7","isOnline":true},{"did":"2","name":"Luz","model":"yeelink.light.x"}]}`}
-	cams, err := GetCameras(f, "de")
-	if err != nil || len(cams) != 1 || cams[0].DID != "1" || !cams[0].IsOnline || f.api != "/home/device_list" {
-		t.Fatalf("%+v %v", cams, err)
+	var pages []string
+	c := routeCloud{
+		"/home/device_list": func(string) (string, error) {
+			return `{"list":[{"did":"1","name":"Mia","model":"isa.camera.hlc7","isOnline":true},{"did":"2","model":"yeelink.light.x"}]}`, nil
+		},
+		"/v2/homeroom/gethome": func(string) (string, error) {
+			return `{"homelist":[{"id":10,"uid":42},{"id":20,"uid":999}]}`, nil
+		},
+		"/v2/user/get_device_cnt": func(string) (string, error) {
+			return `{"share":{"share_family":[{"home_id":20,"home_owner":999},{"home_id":30,"home_owner":888}]}}`, nil
+		},
+		"/v2/home/home_device_list": func(p string) (string, error) {
+			pages = append(pages, p)
+			switch {
+			case strings.Contains(p, `"home_id":20`) && strings.Contains(p, `"start_did":""`):
+				return `{"device_info":[{"did":"1","model":"isa.camera.hlc7"},{"did":"3","name":"Tienda","model":"isa.camera.hlc7"}],"has_more":true,"max_did":"3"}`, nil
+			case strings.Contains(p, `"home_id":20`):
+				return `{"device_info":[{"did":"4","model":"chuangmi.camera.x"}],"has_more":false}`, nil
+			}
+			return `{"device_info":[{"did":"5","model":"yeelink.light.x"}]}`, nil
+		},
+	}
+	cams, err := GetCameras(c, "de", "42", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, d := range cams {
+		got[d.DID] = d.Shared
+	}
+	if len(got) != 3 || got["1"] || !got["3"] || !got["4"] {
+		t.Fatalf("%+v", cams)
+	}
+	if len(pages) != 3 {
+		t.Fatalf("pages %v", pages)
+	}
+}
+
+func TestGetCamerasSharedFailureKeepsOwn(t *testing.T) {
+	c := routeCloud{
+		"/home/device_list": func(string) (string, error) {
+			return `{"list":[{"did":"1","model":"isa.camera.hlc7"}]}`, nil
+		},
+	}
+	var warned error
+	cams, err := GetCameras(c, "de", "42", func(e error) { warned = e })
+	if err != nil || len(cams) != 1 || warned == nil {
+		t.Fatalf("%+v %v %v", cams, err, warned)
 	}
 }

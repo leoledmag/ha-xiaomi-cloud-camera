@@ -173,7 +173,8 @@ func loginInteractive(cloud *xiaomi.Cloud) error {
 }
 
 func listCameras(cloud *xiaomi.Cloud, region string) error {
-	cams, err := micloud.GetCameras(cloud, region)
+	ownID, _ := cloud.UserToken()
+	cams, err := micloud.GetCameras(cloud, region, ownID, func(e error) { log.Printf("warning: %v", e) })
 	if err != nil {
 		return err
 	}
@@ -182,7 +183,11 @@ func listCameras(cloud *xiaomi.Cloud, region string) error {
 	}
 	fmt.Println("Cameras (run again with -did <did>):")
 	for _, c := range cams {
-		fmt.Printf("  did %-12s  %-22s  online %-5v  %s\n", c.DID, c.Model, c.IsOnline, c.Name)
+		owner := "own"
+		if c.Shared {
+			owner = "shared"
+		}
+		fmt.Printf("  did %-12s  %-22s  online %-5v  %-6s  %s\n", c.DID, c.Model, c.IsOnline, owner, c.Name)
 	}
 	return nil
 }
