@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Logotipo original del proyecto (nube + cámara). No usa marcas de Xiaomi. -->
+  <defs>
+    <linearGradient id="cloud" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4FC3F7"/>
+      <stop offset="1" stop-color="#0277BD"/>
+    </linearGradient>
+    <linearGradient id="lens" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#37474F"/>
+      <stop offset="1" stop-color="#0D1A22"/>
+    </linearGradient>
+  </defs>
+  <!-- nube -->
+  <path fill="url(#cloud)" d="M128 448C57 448 0 391 0 320c0-62 44-114 103-126C116 108 190 42 280 42c84 0 155 59 173 139 34 20 59 59 59 103v4c0 88-72 160-160 160H128z"/>
+  <!-- cuerpo de la cámara -->
+  <circle cx="256" cy="282" r="132" fill="#FFFFFF"/>
+  <circle cx="256" cy="282" r="96" fill="url(#lens)"/>
+  <circle cx="256" cy="282" r="52" fill="#1565C0"/>
+  <circle cx="256" cy="282" r="26" fill="#0B2545"/>
+  <circle cx="230" cy="254" r="16" fill="#FFFFFF" fill-opacity="0.85"/>
+  <!-- piloto de directo -->
+  <circle cx="352" cy="186" r="20" fill="#FF5252" stroke="#FFFFFF" stroke-width="8"/>
+</svg>
