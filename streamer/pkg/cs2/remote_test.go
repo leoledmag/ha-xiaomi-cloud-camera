@@ -210,3 +210,82 @@ func TestDialRemoteRelay(t *testing.T) {
 		t.Fatalf("cmd %x data %q err %v", cmd, data, err)
 	}
 }
+
+// The client-initiated relay: LST_REQ -> list; RLY_HELLO/ACK; RLY_PORT/ACK (mark, port);
+// RLY_REQ to the server; the relay data port then sends RLY_RDY and the camera data.
+func TestDialRemoteRelayRegistration(t *testing.T) {
+	f := newFakeNet(t, "")
+	relay := f.device
+	relayAddr := relay.LocalAddr().(*net.UDPAddr)
+	data, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = data.Close() })
+	dataAddr := data.LocalAddr().(*net.UDPAddr)
+	dead := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 9}
+	const mark = 0x0a0b0c0d
+
+	go func() {
+		for {
+			typ, payload, from, ok := f.read(f.server)
+			if !ok {
+				return
+			}
+			switch typ {
+			case MsgHello:
+				f.write(f.server, from, Packet(MsgHelloAck, MarshalAddr(from)))
+			case MsgP2PReq:
+				f.write(f.server, from, Packet(MsgP2PReqAck, []byte{0, 0, 0, 0}))
+				f.write(f.server, from, Packet(MsgPunchTo, MarshalAddr(dead)))
+			case MsgListReq1:
+				lst := []byte{1, 0, 0, 0}
+				f.write(f.server, from, Packet(MsgListReqAck, append(lst, MarshalAddr(relayAddr)...)))
+			case MsgRlyReq:
+				want := RlyReq(f.did, dataAddr, mark)[4:]
+				if string(payload) != string(want) {
+					t.Errorf("RLY_REQ %x, want %x", payload, want)
+					continue
+				}
+				// The camera joined the relay: the relay data port talks to the client.
+				f.write(data, from, Packet(MsgRlyRdy, f.did.Bytes()))
+				cmd := binary.LittleEndian.AppendUint32(nil, 0x101)
+				cmd = append(cmd, `{"result":"success"}`...)
+				drw := binary.BigEndian.AppendUint32([]byte{0xD1, 0, 0, 0}, uint32(len(cmd)))
+				f.write(data, from, Packet(MsgDRW, append(drw, cmd...)))
+			}
+		}
+	}()
+	go func() {
+		for {
+			typ, _, from, ok := f.read(relay)
+			if !ok {
+				return
+			}
+			switch typ {
+			case MsgRlyHello:
+				f.write(relay, from, Packet(MsgRlyHelloAck, nil))
+			case MsgRlyPort:
+				ack := binary.BigEndian.AppendUint32(nil, mark)
+				ack = binary.BigEndian.AppendUint16(ack, uint16(dataAddr.Port))
+				f.write(relay, from, Packet(MsgRlyPortAck, append(ack, 0, 0)))
+			}
+		}
+	}()
+
+	srv := f.server.LocalAddr().(*net.UDPAddr)
+	conn, err := DialRemote(context.Background(), RemoteOptions{
+		DID:     f.did,
+		Init:    &InitString{Servers: []net.IP{srv.IP}},
+		Timeout: 10 * time.Second,
+		Port:    srv.Port,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	cmd, got, err := conn.ReadCommand()
+	if err != nil || cmd != 0x101 || string(got) != `{"result":"success"}` {
+		t.Fatalf("cmd %x data %q err %v", cmd, got, err)
+	}
+}

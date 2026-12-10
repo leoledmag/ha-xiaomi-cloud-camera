@@ -228,3 +228,19 @@ func ParseRelayList(payload []byte) []*net.UDPAddr {
 	}
 	return out
 }
+
+// RlyReq builds RLY_REQ, sent to the servers after RLY_PORT_ACK so that the camera joins the
+// relay: DID (20), relay address with the port from RLY_PORT_ACK (16), mark (BE32). 40 bytes.
+func RlyReq(did DID, relay *net.UDPAddr, mark uint32) []byte {
+	b := append(did.Bytes(), MarshalAddr(relay)...)
+	b = binary.BigEndian.AppendUint32(b, mark)
+	return Packet(MsgRlyReq, b)
+}
+
+// ParseRlyPortAck decodes RLY_PORT_ACK: mark (BE32) and relay port (BE16).
+func ParseRlyPortAck(payload []byte) (mark uint32, port int, err error) {
+	if len(payload) < 6 {
+		return 0, 0, errors.New("cs2: RLY_PORT_ACK too short")
+	}
+	return binary.BigEndian.Uint32(payload), int(binary.BigEndian.Uint16(payload[4:])), nil
+}

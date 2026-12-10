@@ -83,8 +83,16 @@ type handshaker struct {
 	candidates []*net.UDPAddr
 	peerEnc    map[string]bool
 	wanPorts   map[int]bool
-	relayAddr  *net.UDPAddr
+	relayAddr  *net.UDPAddr // from RLY_TO
 	relayMark  uint32
+
+	// Client-initiated relay (what PPPP_Connect does): RLY_HELLO to the relays in the list,
+	// RLY_PORT to the first that answers, then RLY_REQ to the servers with the port and mark.
+	relayList  []*net.UDPAddr
+	relayIPs   map[string]bool
+	relayHost  *net.UDPAddr // relay that answered RLY_HELLO_ACK
+	relayPort  *net.UDPAddr // relay host with the port from RLY_PORT_ACK
+	relayPMark uint32
 	logged     map[string]bool
 	relays     int
 }
@@ -104,6 +112,7 @@ func (h *handshaker) run(ctx context.Context) (*peerConn, error) {
 	h.peerEnc = map[string]bool{}
 	h.wanPorts = map[int]bool{}
 	h.logged = map[string]bool{}
+	h.relayIPs = map[string]bool{}
 	Logf("cs2: connecting to %s through %d servers (crypt key: %v)",
 		h.did.Masked(), len(h.servers), h.cipher.Enabled())
 
@@ -136,6 +145,9 @@ func (h *handshaker) run(ctx context.Context) (*peerConn, error) {
 		}
 
 		fromServer := h.isServer(from)
+		h.mu.Lock()
+		fromRelay := h.relayIPs[from.IP.String()]
+		h.mu.Unlock()
 		if h.once(fmt.Sprintf("%d %s", typ, from)) {
 			Logf("cs2: <- %s from %s (%d bytes, encrypted %v)", MsgName(typ), h.who(from, fromServer), len(payload), enc)
 		}
@@ -201,6 +213,7 @@ func (h *handshaker) run(ctx context.Context) (*peerConn, error) {
 			isNew := h.relayAddr == nil
 			if isNew {
 				h.relayAddr, h.relayMark = addr, mark
+				h.relayIPs[addr.IP.String()] = true
 			}
 			h.mu.Unlock()
 			if isNew {
@@ -211,10 +224,8 @@ func (h *handshaker) run(ctx context.Context) (*peerConn, error) {
 				}
 			}
 		case MsgRlyRdy:
-			h.mu.Lock()
-			relay := h.relayAddr
-			h.mu.Unlock()
-			if relay == nil || !from.IP.Equal(relay.IP) || from.Port != relay.Port {
+			if !fromRelay {
+				Logf("cs2: RLY_RDY from an unknown address %s, ignored", maskAddr(from))
 				continue
 			}
 			if len(payload) >= 20 && string(payload[:20]) != string(h.did.Bytes()) {
@@ -229,8 +240,61 @@ func (h *handshaker) run(ctx context.Context) (*peerConn, error) {
 			h.mu.Lock()
 			h.relays++
 			h.mu.Unlock()
-			if h.once("lst") {
-				Logf("cs2: relay list: %v", ParseRelayList(payload))
+			if !fromServer {
+				continue
+			}
+			list := ParseRelayList(payload)
+			h.mu.Lock()
+			first := len(h.relayList) == 0
+			for _, a := range list {
+				if !containsAddr(h.relayList, a) {
+					h.relayList = append(h.relayList, a)
+				}
+				h.relayIPs[a.IP.String()] = true
+			}
+			relays := append([]*net.UDPAddr(nil), h.relayList...)
+			h.mu.Unlock()
+			if first && len(relays) > 0 {
+				Logf("cs2: relay list %v; sending RLY_HELLO", relays)
+				for _, a := range relays {
+					h.sendTo(a, Packet(MsgRlyHello, nil), &enc)
+				}
+			}
+		case MsgRlyHelloAck:
+			if !fromRelay {
+				continue
+			}
+			h.mu.Lock()
+			chosen := h.relayHost == nil
+			if chosen {
+				h.relayHost = from
+			}
+			h.mu.Unlock()
+			if chosen {
+				Logf("cs2: relay %s answered; sending RLY_PORT", from)
+				h.sendTo(from, Packet(MsgRlyPort, nil), &enc)
+			}
+		case MsgRlyPortAck:
+			mark, port, err := ParseRlyPortAck(payload)
+			if !fromRelay || err != nil {
+				continue
+			}
+			target := &net.UDPAddr{IP: from.IP, Port: port}
+			h.mu.Lock()
+			isNew := h.relayPort == nil
+			if isNew {
+				h.relayPort, h.relayPMark = target, mark
+			}
+			h.mu.Unlock()
+			if isNew {
+				Logf("cs2: relay gave port %d (mark %08x); sending RLY_REQ to the servers", port, mark)
+				for _, s := range h.servers {
+					h.sendServer(s, RlyReq(h.did, target, mark))
+				}
+			}
+		case MsgRlyReqAck:
+			if h.once("rlyreqack " + hex.EncodeToString(payload)) {
+				Logf("cs2: RLY_REQ_ACK payload %s", hex.EncodeToString(payload))
 			}
 		default:
 			if fromServer && h.once(fmt.Sprintf("raw %d", typ)) {
@@ -253,9 +317,19 @@ func (h *handshaker) timeoutError() error {
 		if len(h.wanPorts) > 1 {
 			nat = fmt.Sprintf("; your network looks like symmetric NAT (%d different public ports seen by the servers), which blocks direct P2P", len(h.wanPorts))
 		}
-		relay := "no relay assigned"
+		var relay string
+		switch {
+		case h.relayPort != nil:
+			relay = "relay port " + h.relayPort.String() + " obtained and RLY_REQ sent, but no RLY_RDY"
+		case h.relayHost != nil:
+			relay = "relay " + h.relayHost.String() + " answered RLY_HELLO but not RLY_PORT"
+		case len(h.relayList) > 0:
+			relay = fmt.Sprintf("none of the %d relays answered RLY_HELLO", len(h.relayList))
+		default:
+			relay = "no relay list"
+		}
 		if h.relayAddr != nil {
-			relay = "the relay " + h.relayAddr.String() + " did not answer RLY_RDY"
+			relay += "; RLY_TO relay " + h.relayAddr.String() + " did not answer RLY_RDY"
 		}
 		return fmt.Errorf("cs2: no connection: hole punching failed with %d candidate addresses (%d relay-list answers%s); %s",
 			len(h.candidates), h.relays, nat, relay)
@@ -287,10 +361,24 @@ func (h *handshaker) sender(done <-chan struct{}) {
 		// with the relay list and RLY_TO (relay address and mark).
 		h.mu.Lock()
 		relay, mark := h.relayAddr, h.relayMark
+		list, host, port, pmark := append([]*net.UDPAddr(nil), h.relayList...), h.relayHost, h.relayPort, h.relayPMark
 		h.mu.Unlock()
 		if relay != nil {
 			h.sendTo(relay, RlyPkt(mark, h.did), nil)
-		} else if len(cands) > 0 && i >= 3 && i%2 == 1 {
+		}
+		switch {
+		case port != nil:
+			for _, s := range h.servers {
+				h.sendServer(s, RlyReq(h.did, port, pmark))
+			}
+		case host != nil:
+			h.sendTo(host, Packet(MsgRlyPort, nil), nil)
+		case len(list) > 0:
+			for _, a := range list {
+				h.sendTo(a, Packet(MsgRlyHello, nil), nil)
+			}
+		}
+		if len(list) == 0 && len(cands) > 0 && i >= 3 && i%2 == 1 {
 			for _, s := range h.servers {
 				h.sendServer(s, Packet(MsgListReq1, h.did.Bytes()))
 			}
@@ -348,6 +436,12 @@ func (h *handshaker) isServer(a *net.UDPAddr) bool {
 func (h *handshaker) who(a *net.UDPAddr, server bool) string {
 	if server {
 		return "server " + a.IP.String()
+	}
+	h.mu.Lock()
+	relay := h.relayIPs[a.IP.String()]
+	h.mu.Unlock()
+	if relay {
+		return "relay " + a.String()
 	}
 	return "peer " + maskAddr(a)
 }

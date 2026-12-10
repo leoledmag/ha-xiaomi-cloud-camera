@@ -162,3 +162,20 @@ func TestRlyPkt(t *testing.T) {
 		t.Fatalf("%x", payload)
 	}
 }
+
+func TestRlyReqAndPortAck(t *testing.T) {
+	did, _ := ParseDID("ABC-000001-XYZ")
+	relay := &net.UDPAddr{IP: net.IPv4(34, 7, 204, 221), Port: 40001}
+	p := RlyReq(did, relay, 0x5a370c1e)
+	if len(p) != 44 || p[1] != MsgRlyReq || p[3] != 40 {
+		t.Fatalf("%x", p)
+	}
+	payload := p[4:]
+	if !bytes.Equal(payload[:20], did.Bytes()) || !bytes.Equal(payload[20:36], MarshalAddr(relay)) || hex.EncodeToString(payload[36:]) != "5a370c1e" {
+		t.Fatalf("%x", payload)
+	}
+	mark, port, err := ParseRlyPortAck([]byte{0x5a, 0x37, 0x0c, 0x1e, 0x9c, 0x41, 0, 0})
+	if err != nil || mark != 0x5a370c1e || port != 40001 {
+		t.Fatalf("%x %d %v", mark, port, err)
+	}
+}
