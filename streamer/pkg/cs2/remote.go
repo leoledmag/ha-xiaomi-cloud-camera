@@ -1,0 +1,330 @@
+package cs2
+
+import (
+	"context"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"net"
+	"sync"
+	"time"
+)
+
+// Logf receives protocol logs. The default discards them. Callers must not log secrets; this
+// package masks the DID and peer addresses itself.
+var Logf = func(format string, args ...any) {}
+
+// ServerPort is the UDP port of the CS2 servers listed in the init string.
+const ServerPort = 32100
+
+// RemoteOptions configures DialRemote.
+type RemoteOptions struct {
+	DID  DID
+	Init *InitString
+	// Timeout for the whole handshake. Default 20 s.
+	Timeout time.Duration
+	// Port of the servers. Default ServerPort (tests use another one).
+	Port int
+}
+
+// DialRemote connects to a camera through the CS2 servers (UDP hole punching), the path the
+// Xiaomi app uses when the phone is not on the camera's network.
+//
+// Status: written from the analysis of libPPCS_API.so; NOT yet tested against a real camera.
+// The relay fallback (RLY_* messages) is not implemented, so it only works when hole punching
+// does (it fails behind symmetric NAT on both sides).
+func DialRemote(ctx context.Context, opts RemoteOptions) (*Conn, error) {
+	if opts.Init == nil || len(opts.Init.Servers) == 0 {
+		return nil, errors.New("cs2: no servers")
+	}
+	timeout := opts.Timeout
+	if timeout == 0 {
+		timeout = 20 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	sock, err := net.ListenUDP("udp4", nil)
+	if err != nil {
+		return nil, err
+	}
+	h := &handshaker{
+		sock:   sock,
+		did:    opts.DID,
+		cipher: NewCipher(opts.Init.Key),
+		local:  localAddr(opts.Init.Servers[0], sock),
+	}
+	port := opts.Port
+	if port == 0 {
+		port = ServerPort
+	}
+	for _, ip := range opts.Init.Servers {
+		h.servers = append(h.servers, &net.UDPAddr{IP: ip.To4(), Port: port})
+	}
+
+	peer, err := h.run(ctx)
+	if err != nil {
+		_ = sock.Close()
+		return nil, err
+	}
+	return NewConn(peer), nil
+}
+
+type handshaker struct {
+	sock    *net.UDPConn
+	did     DID
+	cipher  *Cipher
+	local   *net.UDPAddr
+	servers []*net.UDPAddr
+
+	mu         sync.Mutex
+	gotHello   bool
+	serverEnc  *bool // nil = unknown
+	candidates []*net.UDPAddr
+	peerEnc    map[string]bool
+}
+
+func (h *handshaker) run(ctx context.Context) (*peerConn, error) {
+	h.peerEnc = map[string]bool{}
+	Logf("cs2: connecting to %s through %d servers (crypt key: %v)",
+		h.did.Masked(), len(h.servers), h.cipher.Enabled())
+
+	done := make(chan struct{})
+	defer close(done)
+	go h.sender(done)
+
+	stop := context.AfterFunc(ctx, func() { _ = h.sock.SetReadDeadline(time.Now()) })
+	defer stop()
+
+	buf := make([]byte, 2048)
+	for {
+		n, from, err := h.sock.ReadFromUDP(buf)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, h.timeoutError()
+			}
+			return nil, err
+		}
+		raw := buf[:n]
+		enc := false
+		if raw[0] != 0xF1 && h.cipher.Enabled() {
+			raw = h.cipher.Decrypt(raw)
+			enc = true
+		}
+		typ, payload, err := ParsePacket(raw)
+		if err != nil {
+			Logf("cs2: ignoring %d undecodable bytes from %s", n, maskAddr(from))
+			continue
+		}
+
+		fromServer := h.isServer(from)
+		Logf("cs2: <- %s from %s (%d bytes, encrypted %v)", MsgName(typ), h.who(from, fromServer), len(payload), enc)
+
+		switch typ {
+		case MsgHelloAck:
+			h.mu.Lock()
+			h.gotHello = true
+			h.serverEnc = &enc
+			h.mu.Unlock()
+			if wan, err := UnmarshalAddr(payload); err == nil {
+				Logf("cs2: public address seen by the server: %s", maskAddr(wan))
+			}
+		case MsgP2PReqAck:
+			h.mu.Lock()
+			h.serverEnc = &enc
+			h.mu.Unlock()
+			Logf("cs2: P2P_REQ_ACK payload %s", hex.EncodeToString(payload))
+		case MsgPunchTo:
+			addr, err := UnmarshalAddr(payload)
+			if err != nil {
+				continue
+			}
+			h.mu.Lock()
+			if !containsAddr(h.candidates, addr) {
+				h.candidates = append(h.candidates, addr)
+				Logf("cs2: candidate address for the camera: %s", maskAddr(addr))
+			}
+			h.mu.Unlock()
+			h.punch(addr)
+		case MsgPunchPkt:
+			if fromServer {
+				continue
+			}
+			h.mu.Lock()
+			h.peerEnc[from.String()] = enc
+			h.mu.Unlock()
+			// The camera reached us: confirm, and keep confirming until it answers P2P_RDY.
+			h.sendTo(from, P2PRdy(h.did), &enc)
+		case MsgP2PRdy:
+			if fromServer {
+				continue
+			}
+			h.sendTo(from, P2PRdy(h.did), &enc)
+			Logf("cs2: P2P connection ready with %s", maskAddr(from))
+			return &peerConn{UDPConn: h.sock, addr: from, cipher: h.cipher, encrypt: enc}, nil
+		case MsgAlive:
+			h.sendTo(from, Packet(MsgAliveAck, nil), &enc)
+		}
+	}
+}
+
+func (h *handshaker) timeoutError() error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	switch {
+	case !h.gotHello:
+		return errors.New("cs2: no answer from the CS2 servers (UDP 32100 blocked, or wrong init string / crypt key)")
+	case len(h.candidates) == 0:
+		return errors.New("cs2: the servers did not give the camera address (camera offline, wrong DID, or the request needs a DSK/licence)")
+	default:
+		return fmt.Errorf("cs2: hole punching failed with %d candidate addresses (relay is not implemented yet)", len(h.candidates))
+	}
+}
+
+// sender repeats the requests once a second until the handshake ends.
+func (h *handshaker) sender(done <-chan struct{}) {
+	tick := time.NewTicker(time.Second)
+	defer tick.Stop()
+	for i := 0; ; i++ {
+		h.mu.Lock()
+		gotHello := h.gotHello
+		cands := append([]*net.UDPAddr(nil), h.candidates...)
+		h.mu.Unlock()
+
+		for _, s := range h.servers {
+			if !gotHello {
+				h.sendServer(s, Packet(MsgHello, nil))
+			}
+			if gotHello || i >= 3 {
+				h.sendServer(s, P2PReq(h.did, h.local))
+			}
+		}
+		for _, c := range cands {
+			h.punch(c)
+		}
+
+		select {
+		case <-done:
+			return
+		case <-tick.C:
+		}
+	}
+}
+
+func (h *handshaker) punch(addr *net.UDPAddr) {
+	h.mu.Lock()
+	enc, known := h.peerEnc[addr.String()]
+	h.mu.Unlock()
+	if known {
+		h.sendTo(addr, PunchPkt(h.did), &enc)
+	} else {
+		h.sendTo(addr, PunchPkt(h.did), nil)
+	}
+}
+
+func (h *handshaker) sendServer(addr *net.UDPAddr, pkt []byte) {
+	h.mu.Lock()
+	enc := h.serverEnc
+	h.mu.Unlock()
+	h.sendTo(addr, pkt, enc)
+}
+
+// sendTo sends pkt encrypted, plain, or (enc == nil, mode still unknown) both ways.
+func (h *handshaker) sendTo(addr *net.UDPAddr, pkt []byte, enc *bool) {
+	if !h.cipher.Enabled() {
+		_, _ = h.sock.WriteToUDP(pkt, addr)
+		return
+	}
+	if enc == nil || *enc {
+		_, _ = h.sock.WriteToUDP(h.cipher.Encrypt(pkt), addr)
+	}
+	if enc == nil || !*enc {
+		_, _ = h.sock.WriteToUDP(pkt, addr)
+	}
+}
+
+func (h *handshaker) isServer(a *net.UDPAddr) bool {
+	for _, s := range h.servers {
+		if s.IP.Equal(a.IP) && s.Port == a.Port {
+			return true
+		}
+	}
+	return false
+}
+
+func (h *handshaker) who(a *net.UDPAddr, server bool) string {
+	if server {
+		return "server " + a.IP.String()
+	}
+	return "peer " + maskAddr(a)
+}
+
+// peerConn is the UDP socket bound to the camera address, with the packet cipher applied.
+type peerConn struct {
+	*net.UDPConn
+	addr    *net.UDPAddr
+	cipher  *Cipher
+	encrypt bool
+}
+
+func (c *peerConn) Read(b []byte) (int, error) {
+	buf := make([]byte, len(b))
+	for {
+		n, from, err := c.UDPConn.ReadFromUDP(buf)
+		if err != nil {
+			return 0, err
+		}
+		if !from.IP.Equal(c.addr.IP) || from.Port != c.addr.Port {
+			continue // server keep-alives and stray packets
+		}
+		data := buf[:n]
+		if c.encrypt {
+			data = c.cipher.Decrypt(data)
+		}
+		return copy(b, data), nil
+	}
+}
+
+func (c *peerConn) Write(b []byte) (int, error) {
+	if c.encrypt {
+		b = c.cipher.Encrypt(b)
+	}
+	return c.UDPConn.WriteToUDP(b, c.addr)
+}
+
+func (c *peerConn) RemoteAddr() net.Addr { return c.addr }
+
+func localAddr(server net.IP, sock *net.UDPConn) *net.UDPAddr {
+	port := sock.LocalAddr().(*net.UDPAddr).Port
+	ip := net.IPv4zero
+	// Learn which local IP routes to the servers (no packet is sent).
+	if c, err := net.Dial("udp4", net.JoinHostPort(server.String(), "32100")); err == nil {
+		ip = c.LocalAddr().(*net.UDPAddr).IP
+		_ = c.Close()
+	}
+	return &net.UDPAddr{IP: ip, Port: port}
+}
+
+func containsAddr(list []*net.UDPAddr, a *net.UDPAddr) bool {
+	for _, x := range list {
+		if x.IP.Equal(a.IP) && x.Port == a.Port {
+			return true
+		}
+	}
+	return false
+}
+
+// maskAddr hides the first octets of an IPv4 address: *.*.*.123:port.
+func maskAddr(a *net.UDPAddr) string {
+	if a == nil {
+		return "?"
+	}
+	ip := a.IP.To4()
+	if ip == nil {
+		return "[ipv6]"
+	}
+	if ip.IsPrivate() || ip.IsLoopback() {
+		return a.String()
+	}
+	return fmt.Sprintf("*.*.*.%d:%d", ip[3], a.Port)
+}
