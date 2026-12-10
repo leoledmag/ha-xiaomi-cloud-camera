@@ -1,0 +1,14 @@
+{
+  "domain": "xiaomi_cloud_camera",
+  "name": "Xiaomi Cloud Camera",
+  "codeowners": ["@leoledmag"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/leoledmag/ha-xiaomi-cloud-camera",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/leoledmag/ha-xiaomi-cloud-camera/issues",
+  "loggers": ["custom_components.xiaomi_cloud_camera"],
+  "requirements": [],
+  "version": "0.1.1"
+}

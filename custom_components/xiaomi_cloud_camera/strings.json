@@ -1,0 +1,101 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Xiaomi account",
+        "description": "Sign in with your Xiaomi / Mi Home account. Pick the server region where your cameras are registered (same as in the Xiaomi Home app). Your password is not stored.",
+        "data": {
+          "username": "Email, phone or Xiaomi ID",
+          "password": "Password",
+          "region": "Server region"
+        }
+      },
+      "captcha": {
+        "title": "Captcha",
+        "description": "Xiaomi asks for a captcha:\n\n{captcha_img}",
+        "data": {
+          "captcha": "Characters in the image"
+        }
+      },
+      "verify": {
+        "title": "Two-step verification",
+        "description": "Xiaomi has sent a verification code by {method} to {target}.",
+        "data": {
+          "code": "Verification code"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Session expired",
+        "description": "The Xiaomi session for {username} has expired. Enter the password again.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid credentials or verification code.",
+      "cannot_connect": "Cannot connect to Xiaomi servers.",
+      "login_failed": "Xiaomi rejected the login. Check the logs."
+    },
+    "abort": {
+      "already_configured": "This account and region are already configured.",
+      "reauth_successful": "Session renewed.",
+      "wrong_account": "You signed in with a different account."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "data": {
+          "scan_interval": "Polling interval",
+          "stream_mode": "Video source",
+          "streamer_url": "Streaming service URL template",
+          "quality": "Quality"
+        },
+        "data_description": {
+          "scan_interval": "Seconds between property reads. Low values may get your account rate-limited.",
+          "streamer_url": "Placeholders: {did}, {model}, {quality}."
+        }
+      }
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "cn": "China (cn)",
+        "de": "Europe (de)",
+        "i2": "India (i2)",
+        "ru": "Russia (ru)",
+        "sg": "Singapore (sg)",
+        "us": "United States (us)"
+      }
+    },
+    "stream_mode": {
+      "options": {
+        "auto": "Automatic",
+        "streamer": "P2P/relay streaming service",
+        "cloud": "Xiaomi cloud stream (Google/Alexa)",
+        "none": "No video (event thumbnail only)"
+      }
+    },
+    "quality": {
+      "options": {
+        "auto": "Automatic",
+        "hd": "HD",
+        "sd": "SD"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cloud_status": {
+        "name": "Cloud status",
+        "state": {
+          "online": "Online",
+          "offline": "Offline"
+        }
+      }
+    }
+  }
+}
