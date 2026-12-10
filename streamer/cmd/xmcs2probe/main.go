@@ -15,12 +15,14 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"log"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -44,11 +46,20 @@ func main() {
 		lanHost    = flag.String("lan", "", "connect on the LAN to this camera IP instead (go2rtc method), to compare")
 		decodeOnly = flag.Bool("decode-init", false, "only decode an init string read from stdin")
 		verbose    = flag.Bool("v", false, "log every CS2 message (types and sizes, masked addresses)")
+		logout     = flag.Bool("logout", false, "delete the saved session and exit")
 	)
 	flag.Parse()
 	log.SetFlags(log.Ltime | log.Lmicroseconds)
 	if *verbose {
 		cs2.Logf = log.Printf
+	}
+
+	if *logout {
+		if path, err := tokenPath(); err == nil {
+			_ = os.Remove(path)
+			fmt.Println("saved session deleted:", path)
+		}
+		return
 	}
 
 	if *decodeOnly {
@@ -76,14 +87,8 @@ func decodeInit() error {
 }
 
 func run(region, did, quality string, audio bool, out string, packets int, timeout time.Duration, lanHost string) error {
-	cloud := xiaomi.NewCloud("xiaomiio")
-	userID, passToken := os.Getenv("XIAOMI_USER_ID"), os.Getenv("XIAOMI_PASS_TOKEN")
-	if userID != "" && passToken != "" {
-		log.Printf("1/5 cloud login with token (user %s, passToken %s)", micloud.Mask(userID), micloud.Mask(passToken))
-		if err := cloud.LoginWithToken(userID, passToken); err != nil {
-			return fmt.Errorf("login: %w", err)
-		}
-	} else if err := loginInteractive(cloud); err != nil {
+	cloud, err := login()
+	if err != nil {
 		return fmt.Errorf("login: %w", err)
 	}
 
@@ -128,6 +133,81 @@ func run(region, did, quality string, audio bool, out string, packets int, timeo
 	defer func() { _ = client.StopMedia() }()
 
 	return readMedia(client, out, packets)
+}
+
+// login uses, in order: the environment variables, the session saved by a previous run, and
+// the account and password. After a password login the session is saved, so Xiaomi does not
+// send a new verification code on every run (it limits how many it sends per day).
+func login() (*xiaomi.Cloud, error) {
+	cloud := xiaomi.NewCloud("xiaomiio")
+
+	userID, passToken := os.Getenv("XIAOMI_USER_ID"), os.Getenv("XIAOMI_PASS_TOKEN")
+	if userID != "" && passToken != "" {
+		log.Printf("1/5 cloud login with token from environment (user %s)", micloud.Mask(userID))
+		return cloud, cloud.LoginWithToken(userID, passToken)
+	}
+
+	if t, err := loadToken(); err == nil {
+		log.Printf("1/5 cloud login with the saved session (user %s)", micloud.Mask(t.UserID))
+		if err = cloud.LoginWithToken(t.UserID, t.PassToken); err == nil {
+			saveToken(cloud) // Xiaomi may rotate the passToken
+			return cloud, nil
+		}
+		log.Printf("    saved session no longer valid (%v); asking for the password", err)
+		cloud = xiaomi.NewCloud("xiaomiio")
+	}
+
+	if err := loginInteractive(cloud); err != nil {
+		return nil, err
+	}
+	saveToken(cloud)
+	return cloud, nil
+}
+
+type savedToken struct {
+	UserID    string `json:"user_id"`
+	PassToken string `json:"pass_token"`
+}
+
+func tokenPath() (string, error) {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "xmcs2probe", "session.json"), nil
+}
+
+func loadToken() (*savedToken, error) {
+	path, err := tokenPath()
+	if err != nil {
+		return nil, err
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var t savedToken
+	if err = json.Unmarshal(b, &t); err != nil || t.UserID == "" || t.PassToken == "" {
+		return nil, errors.New("invalid saved session")
+	}
+	return &t, nil
+}
+
+func saveToken(cloud *xiaomi.Cloud) {
+	userID, passToken := cloud.UserToken()
+	path, err := tokenPath()
+	if err != nil || userID == "" || passToken == "" {
+		return
+	}
+	b, _ := json.Marshal(savedToken{UserID: userID, PassToken: passToken})
+	if err = os.MkdirAll(filepath.Dir(path), 0o700); err == nil {
+		err = os.WriteFile(path, b, 0o600)
+	}
+	if err != nil {
+		log.Printf("    could not save the session: %v", err)
+		return
+	}
+	log.Printf("    session saved in %s (delete it, or run with -logout, to forget it)", path)
 }
 
 // loginInteractive asks for the account and password on the terminal (the password is not

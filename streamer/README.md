@@ -36,7 +36,11 @@ go build -o bin/xmcs2probe ./cmd/xmcs2probe
 
 3. Si sale `OK`, abre `prueba.h265` con VLC o con `ffplay`.
 
-La contraseña no se muestra al escribirla ni se guarda.
+La contraseña no se muestra al escribirla ni se guarda. Lo que sí se guarda, tras el primer
+inicio de sesión, es la sesión (`passToken`), en tu carpeta de usuario:
+`%APPDATA%\xmcs2probe\session.json` en Windows y `~/.config/xmcs2probe/session.json` en
+Linux. Así Xiaomi no te pide un código en cada ejecución; limita cuántos envía al día (error
+70022). `-logout` la borra.
 
 Como alternativa sin contraseña, puedes usar las variables de entorno `XIAOMI_USER_ID` y
 `XIAOMI_PASS_TOKEN`. La integración de HA guarda el token en `.storage/core.config_entries`. No
