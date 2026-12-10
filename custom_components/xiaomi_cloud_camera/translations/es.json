@@ -1,0 +1,101 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Cuenta Xiaomi",
+        "description": "Inicia sesión con tu cuenta Xiaomi / Mi Home. Elige la región del servidor donde están registradas tus cámaras (la misma que en la app Xiaomi Home). La contraseña no se guarda.",
+        "data": {
+          "username": "Correo, teléfono o ID de Xiaomi",
+          "password": "Contraseña",
+          "region": "Región del servidor"
+        }
+      },
+      "captcha": {
+        "title": "Captcha",
+        "description": "Xiaomi pide resolver un captcha:\n\n{captcha_img}",
+        "data": {
+          "captcha": "Caracteres de la imagen"
+        }
+      },
+      "verify": {
+        "title": "Verificación en dos pasos",
+        "description": "Xiaomi ha enviado un código de verificación por {method} a {target}.",
+        "data": {
+          "code": "Código de verificación"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sesión caducada",
+        "description": "La sesión de Xiaomi de {username} ha caducado. Vuelve a introducir la contraseña.",
+        "data": {
+          "password": "Contraseña"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Credenciales o código de verificación incorrectos.",
+      "cannot_connect": "No se puede conectar con los servidores de Xiaomi.",
+      "login_failed": "Xiaomi ha rechazado el inicio de sesión. Revisa el registro."
+    },
+    "abort": {
+      "already_configured": "Esta cuenta y región ya están configuradas.",
+      "reauth_successful": "Sesión renovada.",
+      "wrong_account": "Has iniciado sesión con una cuenta distinta."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opciones",
+        "data": {
+          "scan_interval": "Intervalo de sondeo",
+          "stream_mode": "Fuente de vídeo",
+          "streamer_url": "Plantilla de URL del servicio de streaming",
+          "quality": "Calidad"
+        },
+        "data_description": {
+          "scan_interval": "Segundos entre lecturas de propiedades. Valores bajos pueden provocar bloqueos temporales de la cuenta.",
+          "streamer_url": "Variables: {did}, {model}, {quality}."
+        }
+      }
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "cn": "China (cn)",
+        "de": "Europa (de)",
+        "i2": "India (i2)",
+        "ru": "Rusia (ru)",
+        "sg": "Singapur (sg)",
+        "us": "Estados Unidos (us)"
+      }
+    },
+    "stream_mode": {
+      "options": {
+        "auto": "Automático",
+        "streamer": "Servicio de streaming P2P/relay",
+        "cloud": "Stream en la nube de Xiaomi (Google/Alexa)",
+        "none": "Sin vídeo (solo miniatura de eventos)"
+      }
+    },
+    "quality": {
+      "options": {
+        "auto": "Automática",
+        "hd": "HD",
+        "sd": "SD"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cloud_status": {
+        "name": "Estado en la nube",
+        "state": {
+          "online": "Conectada",
+          "offline": "Desconectada"
+        }
+      }
+    }
+  }
+}

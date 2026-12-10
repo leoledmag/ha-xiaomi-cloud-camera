@@ -1,9 +1,114 @@
-# ha-xiaomi-cloud-camera
+# Xiaomi Cloud Camera para Home Assistant
 
-> **Proyecto no oficial.** No está afiliado ni respaldado por Xiaomi. Para uso con tus propios
-> dispositivos y tu propia cuenta.
+> ⚠️ **Proyecto no oficial.** No está afiliado, autorizado ni respaldado por Xiaomi. Úsalo solo
+> con tus propios dispositivos y tu propia cuenta. Xiaomi puede cambiar su API en cualquier
+> momento y dejar de funcionar sin aviso.
 
-Integración personalizada de Home Assistant (HACS) para cámaras Xiaomi / Mi Home: login en la
-nube, lista de cámaras, configuración vía MIoT y vídeo en directo remoto.
+Integración personalizada (instalable con HACS) para cámaras Xiaomi / Mi Home que funciona **a
+través de la nube de Xiaomi**: no hace falta que Home Assistant esté en la misma red que la cámara.
 
-**Estado:** fase 0 (investigación). Ver [`docs/research.md`](docs/research.md).
+## Qué hace
+
+| Función | Estado |
+|---|---|
+| Inicio de sesión desde la interfaz (usuario y contraseña, región) | ✅ |
+| Captcha y verificación en dos pasos (SMS o correo) | ✅ |
+| Reautenticación cuando caduca la sesión | ✅ (renovación automática con `passToken`; si falla, pide la contraseña) |
+| Un dispositivo por cámara (modelo, firmware, estado online) | ✅ |
+| Entidades generadas desde la especificación MIoT del modelo | ✅ switch, select, number, text, sensor, binary_sensor, button |
+| Miniatura del último evento de movimiento (nube) | ✅ |
+| Vídeo en directo con el stream en la nube de Google Home / Alexa | ⚠️ Experimental: solo si Xiaomi lo permite para tu cuenta y modelo |
+| Vídeo en directo remoto por P2P/relay (como la app) | 🚧 Fase 2, en desarrollo. Ver [`docs/research.md`](docs/research.md) |
+
+Ejemplos de entidades para la **Mi Camera 2K Magnetic Mount** (`isa.camera.hlc7`):
+encendido de la cámara, visión nocturna (Off/On/Auto), marca de agua de hora, modo de grabación,
+rotación de imagen, luz indicadora, detección de movimiento, intervalo de alarma, sensibilidad,
+horario de detección, estado y espacio de la tarjeta SD, y botones de acciones del fabricante.
+
+## Instalación
+
+### HACS (recomendado)
+
+1. HACS → menú ⋮ → *Repositorios personalizados*.
+2. Añade `https://github.com/leoledmag/ha-xiaomi-cloud-camera`, categoría **Integración**.
+3. Instala **Xiaomi Cloud Camera** y reinicia Home Assistant.
+
+> HACS solo puede descargar repositorios **públicos**. Si el repositorio es privado, usa la
+> instalación manual.
+
+### Manual
+
+1. Copia `custom_components/xiaomi_cloud_camera` en la carpeta `config/custom_components/` de tu
+   Home Assistant.
+2. Reinicia Home Assistant.
+
+Requisitos: Home Assistant 2025.1 o posterior.
+
+## Configuración
+
+1. *Ajustes → Dispositivos y servicios → Añadir integración → Xiaomi Cloud Camera*.
+2. Introduce tu correo, teléfono o ID de Xiaomi, la contraseña y la **región del servidor**
+   (la misma que tienes en la app Xiaomi Home: `de` para Europa, `cn` para China, etc.).
+3. Si Xiaomi lo pide, resuelve el captcha y/o introduce el código que te llegue por SMS o correo.
+
+**La contraseña no se guarda.** Solo se guardan los tokens de sesión (`passToken`,
+`serviceToken`, `ssecurity`) en el almacenamiento de configuración de Home Assistant. En los logs
+los identificadores aparecen enmascarados y los diagnósticos ocultan tokens, MAC e IPs.
+
+### Opciones
+
+| Opción | Por defecto | Descripción |
+|---|---|---|
+| Intervalo de sondeo | 60 s | Cada cuánto se leen las propiedades. Cada sondeo hace **una** petición para todas las cámaras; la lista de dispositivos se refresca cada 5 sondeos. Valores muy bajos pueden provocar bloqueos temporales de la cuenta. |
+| Fuente de vídeo | Automático | `auto` (nube de Google/Alexa y, si falla, el servicio de streaming), `cloud`, `streamer` o `none`. |
+| Plantilla de URL del servicio de streaming | `rtsp://127.0.0.1:8554/{did}?quality={quality}` | Para la fase 2. Variables: `{did}`, `{model}`, `{quality}`. |
+| Calidad | SD | `auto`, `hd`, `sd` (la usa el servicio de streaming). |
+
+## Modelos probados
+
+| Modelo | Nombre | Firmware | Controles | Vídeo remoto |
+|---|---|---|---|---|
+| `isa.camera.hlc7` | Mi Camera 2K (Magnetic Mount) | 4.5.6_0280 | Pendiente de prueba real | Pendiente (fase 2) |
+
+Cualquier cámara con especificación MIoT publicada debería generar sus entidades
+automáticamente. Si pruebas otro modelo, abre una issue con el modelo y el resultado.
+
+## Limitaciones conocidas
+
+- **Vídeo en directo:** Xiaomi no ofrece un endpoint público de vídeo en directo para terceros.
+  - Algunas especificaciones declaran un stream para Google Home / Alexa. La integración lo
+    intenta, pero Xiaomi puede rechazarlo; en ese caso el atributo `stream_error` de la
+    cámara indica el motivo. Otras integraciones han tenido el mismo problema.
+  - El vídeo remoto "como la app" (P2P/relay de CS2) es la **fase 2** y todavía no está
+    disponible. El análisis técnico está en [`docs/research.md`](docs/research.md).
+- La miniatura es la del **último evento de movimiento guardado en la nube**, no una captura en
+  directo. Si la cámara no sube eventos, no habrá imagen.
+- No se exponen acciones destructivas como formatear la tarjeta SD. Los botones de otras acciones
+  están desactivados por defecto.
+- Las cámaras nuevas que añadas a la cuenta aparecen al recargar la integración.
+- Solo se soporta una región por entrada. Si tienes dispositivos en varias regiones, añade la
+  integración una vez por región.
+
+## Privacidad y seguridad
+
+- Las peticiones van solo a servidores de Xiaomi (`account.xiaomi.com`, `*.api.io.mi.com`,
+  `*.smartcamera.api.io.mi.com`) y a `miot-spec.org` (especificaciones públicas, sin datos tuyos).
+- No hay telemetría.
+- Si encuentras un problema de seguridad, no lo publiques en una issue: contacta con el autor.
+
+## Desarrollo
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements_test.txt
+pytest -q
+ruff check . && ruff format --check .
+```
+
+## Créditos y licencia
+
+Licencia **Apache 2.0**. Basado en el trabajo de
+[go2rtc](https://github.com/AlexxIT/go2rtc) (MIT),
+[hass-xiaomi-miot](https://github.com/al-one/hass-xiaomi-miot) (Apache 2.0) y
+[Xiaomi-cloud-tokens-extractor](https://github.com/PiotrMachowski/Xiaomi-cloud-tokens-extractor) (MIT).
+Atribuciones completas en [`NOTICE`](NOTICE).

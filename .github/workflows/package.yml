@@ -1,0 +1,23 @@
+name: Paquete de la integración
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The artifact zip holds custom_components/xiaomi_cloud_camera, ready to copy into /config.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xiaomi_cloud_camera
+          path: |
+            custom_components/
+            !**/__pycache__/
