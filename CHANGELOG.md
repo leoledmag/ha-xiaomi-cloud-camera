@@ -1,9 +1,11 @@
 # Cambios
 
-Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones
-[SemVer](https://semver.org/lang/es/).
+Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
-## [0.3.0] - 2026-12-10
+Desde 2026.12.0 las versiones siguen el formato de Home Assistant: **año.mes.número**
+(`2026.12.0`, `2026.12.1`, `2027.1.0`…). Las versiones `0.x` anteriores no se publicaron.
+
+## [2026.12.0] - 2026-12-10
 
 ### Añadido
 - Vídeo en directo **integrado**, sin complemento: la integración conecta con la cámara por el
@@ -20,24 +22,25 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 - README en inglés.
 
 ### Cambiado
+- Versiones con el formato de Home Assistant (año.mes.número).
 - El nombre indica que la integración es **no oficial**: «Xiaomi Cloud Camera (unofficial)».
 
-## [0.2.0] - 2026-12-10
+## 0.2.0 - 2026-12-10 (no publicada)
 
 ### Añadido
 - Complemento **Xiaomi Cloud Streamer** para Home Assistant OS: vídeo remoto convertido a
   H.264 + AAC con go2rtc y ffmpeg.
 - La cámara usa el complemento automáticamente cuando responde; imagen fija desde el complemento.
 
-## [0.1.1] - 2026-12-09
+## 0.1.1 - 2026-12-09 (no publicada)
 
 ### Añadido
 - Cámaras compartidas contigo por otras cuentas.
 
-## [0.1.0] - 2026-12-08
+## 0.1.0 - 2026-12-08 (no publicada)
 
 ### Añadido
 - Primera versión: inicio de sesión con captcha y verificación en dos pasos, entidades desde la
   especificación MIoT, miniatura del último evento y stream experimental de Google/Alexa.
 
-[0.3.0]: https://github.com/leoledmag/ha-xiaomi-cloud-camera/releases/tag/v0.3.0
+[2026.12.0]: https://github.com/leoledmag/ha-xiaomi-cloud-camera/releases/tag/2026.12.0

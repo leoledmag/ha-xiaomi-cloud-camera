@@ -31,7 +31,7 @@ body:
     id: version
     attributes:
       label: Versión de la integración y de Home Assistant
-      placeholder: 0.3.0 / 2026.12.0
+      placeholder: 2026.12.0 / 2026.12.1
     validations:
       required: true
   - type: input

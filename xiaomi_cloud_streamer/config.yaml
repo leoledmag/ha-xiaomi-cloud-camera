@@ -1,5 +1,5 @@
 name: Xiaomi Cloud Streamer (unofficial)
-version: "0.2.1"
+version: "2026.12.0"
 slug: xiaomi_cloud_streamer
 description: Unofficial. Live video of Xiaomi cameras over the cloud (P2P/relay), converted to H.264 + AAC for every browser
 url: https://github.com/leoledmag/ha-xiaomi-cloud-camera

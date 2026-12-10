@@ -23,8 +23,8 @@ excepciones** (flujo *Validate*).
 HACS exige al menos una **release** de GitHub (no basta una etiqueta):
 
 ```bash
-git tag v0.3.0
-git push origin v0.3.0
+git tag 2026.12.0
+git push origin 2026.12.0
 ```
 
 El flujo *Publicar versión* comprueba que coincide con `manifest.json`, crea la release y adjunta
