@@ -42,7 +42,11 @@ números de serie. La integración los enmascara, pero compruébalo.
 
 ## Publicar una versión (mantenedores)
 
+Las versiones siguen el formato de Home Assistant, **año.mes.número**: la primera del mes es
+`AAAA.M.0` y cada nueva versión del mismo mes suma 1 (`2026.12.0`, `2026.12.1`, luego `2027.1.0`).
+Las versiones de prueba llevan `b0`, `b1`… (`2027.1.0b0`) y se publican como *pre-release*.
+
 1. Actualiza `version` en `custom_components/xiaomi_cloud_camera/manifest.json` (y en
    `xiaomi_cloud_streamer/config.yaml` si cambia el complemento) y `CHANGELOG.md`.
-2. Fusiona en `main`, crea la etiqueta `vX.Y.Z` y súbela. El flujo *Publicar versión* crea la
+2. Fusiona en `main`, crea la etiqueta con la versión (por ejemplo `2026.12.0`, sin `v`) y súbela. El flujo *Publicar versión* crea la
    release de GitHub con el zip de la integración.

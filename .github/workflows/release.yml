@@ -2,7 +2,7 @@ name: Publicar versión
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["20*"]
 
 permissions:
   contents: write
@@ -15,7 +15,7 @@ jobs:
       - name: Comprobar que la versión coincide con la etiqueta
         run: |
           version="$(jq -r .version custom_components/xiaomi_cloud_camera/manifest.json)"
-          test "v${version}" = "${GITHUB_REF_NAME}" || {
+          test "${version}" = "${GITHUB_REF_NAME}" || {
             echo "manifest.json tiene ${version} y la etiqueta es ${GITHUB_REF_NAME}"; exit 1; }
       - name: Empaquetar la integración
         run: |
@@ -24,7 +24,7 @@ jobs:
           zip -r -q "${GITHUB_WORKSPACE}/xiaomi_cloud_camera.zip" .
       - name: Notas de la versión desde CHANGELOG.md
         run: |
-          v="${GITHUB_REF_NAME#v}"
+          v="${GITHUB_REF_NAME}"
           awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} /^\[/ {f=0} f' CHANGELOG.md > notes.md
           test -s notes.md || echo "Versión ${GITHUB_REF_NAME}." > notes.md
       - name: Crear la release
@@ -33,3 +33,4 @@ jobs:
         run: >
           gh release create "${GITHUB_REF_NAME}" xiaomi_cloud_camera.zip
           --title "${GITHUB_REF_NAME}" --notes-file notes.md --verify-tag
+          $(case "${GITHUB_REF_NAME}" in *b[0-9]*) echo --prerelease ;; esac)
