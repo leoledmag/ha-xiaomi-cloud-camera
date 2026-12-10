@@ -1,6 +1,11 @@
 <p align="center">
-  <img src="assets/icon.png" alt="Xiaomi Cloud Camera" width="128">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.png">
+    <img src="assets/logo.png" alt="Xiaomi Cloud Camera (no oficial)" width="420">
+  </picture>
 </p>
+
+<p align="center"><b>Español</b> · <a href="README.en.md">English</a></p>
 
 <h1 align="center">Xiaomi Cloud Camera para Home Assistant</h1>
 
@@ -19,10 +24,9 @@ controles, estado y **vídeo en directo remoto**, aunque la cámara esté en otr
 > **Proyecto no oficial.** No está afiliado, autorizado ni respaldado por Xiaomi. Úsalo solo con
 > tus propios dispositivos y tu propia cuenta. Xiaomi puede cambiar su API sin aviso.
 
-> **English:** unofficial Home Assistant integration for Xiaomi / Mi Home cameras through the
-> Xiaomi cloud. Log in from the UI, control camera settings (MIoT) and watch live video remotely
-> over Xiaomi's P2P/relay network: built in (H.265, no audio) or with the optional
-> *Xiaomi Cloud Streamer* add-on (H.264 + AAC, plays everywhere). Documentation below is in Spanish.
+Interfaz disponible en 15 idiomas: español, inglés, alemán, francés, italiano, neerlandés,
+portugués (Portugal y Brasil), polaco, ruso, ucraniano, checo, sueco y chino (simplificado y
+tradicional).
 
 ## Contenido
 
@@ -114,7 +118,24 @@ se conecta mientras alguien está viendo la cámara.
 | **Nube** (`cloud`) | Que Xiaomi lo permita | Según Xiaomi | — | — |
 | **Sin vídeo** (`none`) | — | Solo miniatura de eventos | | |
 
-### Complemento Xiaomi Cloud Streamer (opcional)
+### ¿Por qué instalar el complemento?
+
+El vídeo integrado funciona sin instalar nada más, pero entrega el vídeo tal como sale de la
+cámara. El complemento **Xiaomi Cloud Streamer** mejora la experiencia:
+
+| | Integrado | Con el complemento |
+|---|---|---|
+| Se ve en todos los navegadores (también Firefox) y en Chromecast, paneles, NVR… | ❌ solo con soporte H.265 | ✅ H.264 |
+| Audio | ❌ | ✅ AAC |
+| Carga en Home Assistant | La conexión con la cámara corre dentro de Home Assistant | En un proceso aparte (go2rtc + ffmpeg); si falla, no afecta a Home Assistant |
+| Ver desde VLC u otro NVR de tu red | ❌ | ✅ opcional (RTSP) |
+| Requisitos | Ninguno | Home Assistant OS o Supervised; más CPU para convertir (sobre todo en HD) |
+
+**Por qué:** las cámaras Xiaomi envían H.265 y audio G.711, que la mayoría de navegadores no
+reproducen. El complemento lo convierte a H.264 + AAC, el formato que entiende cualquier
+reproductor. Con la fuente de vídeo en *Automático*, la integración lo usa en cuanto está en marcha.
+
+### Complemento Xiaomi Cloud Streamer
 
 [![Añadir repositorio de complementos](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fleoledmag%2Fha-xiaomi-cloud-camera)
 
@@ -207,5 +228,6 @@ Licencia **Apache 2.0**. Basado en el trabajo de
 [go2rtc](https://github.com/AlexxIT/go2rtc) (MIT),
 [hass-xiaomi-miot](https://github.com/al-one/hass-xiaomi-miot) (Apache 2.0) y
 [Xiaomi-cloud-tokens-extractor](https://github.com/PiotrMachowski/Xiaomi-cloud-tokens-extractor) (MIT).
-Atribuciones completas en [`NOTICE`](NOTICE). "Xiaomi" y "Mi Home" son marcas de sus
-propietarios; el logotipo de este proyecto es original y no usa marcas de Xiaomi.
+Atribuciones completas en [`NOTICE`](NOTICE). "Xiaomi", "Mi Home" y "Home Assistant" son
+marcas de sus propietarios. El logotipo de este proyecto es original: se inspira en los colores
+de Xiaomi Home, pero no usa los logotipos de Xiaomi ni de Home Assistant.

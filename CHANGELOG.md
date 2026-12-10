@@ -12,7 +12,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 - La fuente `auto` usa el complemento si está en marcha, si no el vídeo integrado y, si la cámara no
   es CS2, la nube de Google/Alexa.
 - Imagen fija desde el propio vídeo mientras se está viendo.
-- Logotipo propio (carpeta `brand/`, Home Assistant 2026.3+) e iconos para las entidades.
+- Interfaz en 15 idiomas: inglés, español, alemán, francés, italiano, neerlandés, portugués
+  (Portugal y Brasil), polaco, ruso, ucraniano, checo, sueco y chino (simplificado y tradicional).
+- Las opciones explican qué aporta el complemento y cuándo conviene instalarlo.
+- Logotipo propio con los colores de Xiaomi Home (carpeta `brand/`, Home Assistant 2026.3+) e
+  iconos para las entidades.
+- README en inglés.
+
+### Cambiado
+- El nombre indica que la integración es **no oficial**: «Xiaomi Cloud Camera (unofficial)».
 
 ## [0.2.0] - 2026-12-10
 
