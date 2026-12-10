@@ -1,0 +1,47 @@
+name: Informe de error
+description: Algo no funciona como debería.
+labels: [error]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por avisar. **No pegues contraseñas, tokens ni correos.** Revisa los logs antes de enviarlos.
+  - type: textarea
+    id: problema
+    attributes:
+      label: Qué pasa
+      description: Qué esperabas y qué ocurre.
+    validations:
+      required: true
+  - type: input
+    id: modelo
+    attributes:
+      label: Modelo de cámara
+      placeholder: isa.camera.hlc7
+    validations:
+      required: true
+  - type: dropdown
+    id: video
+    attributes:
+      label: Fuente de vídeo
+      options: [Automático, Integrado, Complemento, Nube, Sin vídeo, No aplica]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión de la integración y de Home Assistant
+      placeholder: 0.3.0 / 2026.12.0
+    validations:
+      required: true
+  - type: input
+    id: region
+    attributes:
+      label: Región de Xiaomi
+      placeholder: de
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs o diagnósticos
+      description: Registro de depuración de la integración (o del complemento) y/o diagnósticos descargados.
+      render: text

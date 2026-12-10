@@ -20,8 +20,6 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # Mientras el repo sea privado o no tenga topics/descripción, HACS no puede validarlos.
-          ignore: brands description topics
 
   hassfest:
     name: Hassfest
