@@ -55,7 +55,7 @@
         },
         "data_description": {
           "scan_interval": "Segundos entre lecturas de propiedades. Valores bajos pueden provocar bloqueos temporales de la cuenta.",
-          "streamer_url": "Variables: {stream} (<did> o <did>_hd), {did}, {model}, {quality}."
+          "streamer_url": "Variables: {stream} (id de la cámara, más _hd en HD), {did}, {model}, {quality}."
         }
       }
     }

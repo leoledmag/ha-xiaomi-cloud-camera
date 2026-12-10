@@ -55,7 +55,7 @@
         },
         "data_description": {
           "scan_interval": "Seconds between property reads. Low values may get your account rate-limited.",
-          "streamer_url": "Placeholders: {stream} (<did> or <did>_hd), {did}, {model}, {quality}."
+          "streamer_url": "Placeholders: {stream} (camera id, plus _hd for HD), {did}, {model}, {quality}."
         }
       }
     }
