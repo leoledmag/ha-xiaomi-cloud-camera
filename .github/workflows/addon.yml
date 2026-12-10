@@ -1,0 +1,55 @@
+name: Complemento
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["xiaomi_cloud_streamer/**", "streamer/**", "repository.yaml", ".github/workflows/addon.yml"]
+  pull_request:
+    paths: ["xiaomi_cloud_streamer/**", "streamer/**", "repository.yaml", ".github/workflows/addon.yml"]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: frenck/action-addon-linter@v2
+        with:
+          path: ./xiaomi_cloud_streamer
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir imagen (amd64)
+        run: >
+          docker build -t streamer-test
+          --build-arg BUILD_FROM=ghcr.io/home-assistant/amd64-base:3.21
+          --build-arg BUILD_ARCH=amd64
+          --build-arg STREAMER_REF=${{ github.head_ref || github.ref_name }}
+          xiaomi_cloud_streamer
+      - name: Programas incluidos
+        run: |
+          docker run --rm --entrypoint go2rtc streamer-test -version
+          docker run --rm --entrypoint ffmpeg streamer-test -hide_banner -version | head -1
+          docker run --rm --entrypoint sh streamer-test -c 'xmstreamer config -storage /dev/null; test $? -eq 1'
+      - name: Cadena go2rtc (H.265 por exec → H.264 + AAC por ffmpeg)
+        run: |
+          cat > go2rtc.yaml <<'YAML'
+          api: {listen: "127.0.0.1:11984"}
+          rtsp: {listen: "127.0.0.1:8655"}
+          webrtc: {listen: ""}
+          streams:
+            cam_raw: "exec:ffmpeg -hide_banner -loglevel error -re -f lavfi -i testsrc=size=640x360:rate=15 -f lavfi -i sine -c:v libx265 -preset ultrafast -c:a aac -f mpegts -#killsignal=15"
+            cam: "ffmpeg:cam_raw#video=h264#audio=aac"
+          YAML
+          docker run -d --name g2r --network host -v "$PWD/go2rtc.yaml:/go2rtc.yaml:ro" \
+            --entrypoint go2rtc streamer-test -config /go2rtc.yaml
+          sleep 3
+          docker run --rm --network host --entrypoint ffprobe streamer-test \
+            -v error -rtsp_transport tcp -show_entries stream=codec_name -of csv=p=0 \
+            rtsp://127.0.0.1:8655/cam | tee codecs.txt
+          grep -qx h264 codecs.txt && grep -qx aac codecs.txt
+          curl -fsS -o frame.jpg "http://127.0.0.1:11984/api/frame.jpeg?src=cam_raw"
+          test "$(head -c 2 frame.jpg | od -An -tx1 | tr -d ' ')" = ffd8
+      - if: failure()
+        run: docker logs g2r || true

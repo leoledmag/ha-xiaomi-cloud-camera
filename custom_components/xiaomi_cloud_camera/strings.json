@@ -55,7 +55,7 @@
         },
         "data_description": {
           "scan_interval": "Seconds between property reads. Low values may get your account rate-limited.",
-          "streamer_url": "Placeholders: {did}, {model}, {quality}."
+          "streamer_url": "Placeholders: {stream} (camera id, plus _hd for HD), {did}, {model}, {quality}."
         }
       }
     }
@@ -74,7 +74,7 @@
     "stream_mode": {
       "options": {
         "auto": "Automatic",
-        "streamer": "P2P/relay streaming service",
+        "streamer": "Xiaomi Cloud Streamer add-on (P2P/relay)",
         "cloud": "Xiaomi cloud stream (Google/Alexa)",
         "none": "No video (event thumbnail only)"
       }
