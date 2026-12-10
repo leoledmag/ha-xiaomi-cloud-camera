@@ -113,3 +113,32 @@ func Mask(s string) string {
 	}
 	return s[:3] + strings.Repeat("*", 6) + s[len(s)-3:]
 }
+
+// Device is one entry of /home/device_list.
+type Device struct {
+	DID      string `json:"did"`
+	Name     string `json:"name"`
+	Model    string `json:"model"`
+	IsOnline bool   `json:"isOnline"`
+}
+
+// GetCameras lists the account's devices whose model contains ".camera." or ".cateye.".
+func GetCameras(c Requester, region string) ([]Device, error) {
+	raw, err := c.Request(BaseURL(region), "/home/device_list", `{"getVirtualModel":false,"getHuamiDevices":0}`, nil)
+	if err != nil {
+		return nil, fmt.Errorf("device_list: %w", err)
+	}
+	var v struct {
+		List []Device `json:"list"`
+	}
+	if err = json.Unmarshal(raw, &v); err != nil {
+		return nil, fmt.Errorf("device_list: %w", err)
+	}
+	var cams []Device
+	for _, d := range v.List {
+		if strings.Contains(d.Model, ".camera.") || strings.Contains(d.Model, ".cateye.") {
+			cams = append(cams, d)
+		}
+	}
+	return cams, nil
+}

@@ -57,3 +57,11 @@ func TestBaseURLAndMask(t *testing.T) {
 		t.Fatal("vendor name")
 	}
 }
+
+func TestGetCameras(t *testing.T) {
+	f := &fakeCloud{answer: `{"list":[{"did":"1","name":"Tienda","model":"isa.camera.hlc7","isOnline":true},{"did":"2","name":"Luz","model":"yeelink.light.x"}]}`}
+	cams, err := GetCameras(f, "de")
+	if err != nil || len(cams) != 1 || cams[0].DID != "1" || !cams[0].IsOnline || f.api != "/home/device_list" {
+		t.Fatalf("%+v %v", cams, err)
+	}
+}

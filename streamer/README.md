@@ -14,28 +14,38 @@ con los servidores de Xiaomi. El relay no está implementado. Detalles en
 
 ## Uso
 
-Requiere Go 1.26.
+Descarga el ejecutable para tu sistema desde la *release* de prueba, o compílalo con Go 1.26:
 
 ```bash
 cd streamer
 go build -o bin/xmcs2probe ./cmd/xmcs2probe
-export XIAOMI_USER_ID=123456789
-export XIAOMI_PASS_TOKEN='V1:...'
-./bin/xmcs2probe -region de -did 123456789 -quality sd -out /tmp/test.h265 -v
-ffplay /tmp/test.h265
 ```
 
-- **`did`**: el ID de dispositivo de la cámara. Aparece en los diagnósticos de la integración y en
-  el registro de dispositivos de HA (identificador `xiaomi_cloud_camera`).
-- **`passToken`**: la integración de HA lo guarda en `.storage/core.config_entries`, en
-  `credentials.pass_token` (archivo privado de tu HA). También puedes sacarlo con
-  Xiaomi-cloud-tokens-extractor.
-  - No lo pegues en issues ni en logs.
-  - Las credenciales se leen solo de variables de entorno para que no queden en el historial de la
-    shell.
+1. Lista tus cámaras. Te pide la cuenta y la contraseña; si Xiaomi lo exige, también un captcha
+   (guarda `xiaomi-captcha.jpg`) o el código que te envía por SMS o correo:
+
+   ```bash
+   ./xmcs2probe -region de
+   ```
+
+2. Prueba el vídeo remoto con el `did` que salió en el paso 1:
+
+   ```bash
+   ./xmcs2probe -region de -did 123456789 -out prueba.h265 -v
+   ```
+
+3. Si sale `OK`, abre `prueba.h265` con VLC o con `ffplay`.
+
+La contraseña no se muestra al escribirla ni se guarda.
+
+Como alternativa sin contraseña, puedes usar las variables de entorno `XIAOMI_USER_ID` y
+`XIAOMI_PASS_TOKEN`. La integración de HA guarda el token en `.storage/core.config_entries`. No
+lo pegues en issues ni en logs.
 
 Otras opciones:
-- `-lan IP`: usa el método de go2rtc en LAN, para comparar.
+- `-quality hd|sd|auto`.
+- `-audio`.
+- `-lan IP`: usa el método de go2rtc en la red local, para comparar.
 - `-decode-init`: decodifica un `init_string` leído de la entrada estándar.
 
 ## Qué compartir si falla

@@ -2,8 +2,9 @@
 // P2P parameters, connects through the CS2 servers (no LAN access) and saves the first video
 // frames to a file.
 //
-// Credentials come from environment variables, never from flags, so they do not end up in the
-// shell history:
+// Without environment variables it asks for the account and password on the terminal
+// (with captcha and two-step verification). Alternatively, credentials come from environment
+// variables, never from flags, so they do not end up in the shell history:
 //
 //	XIAOMI_USER_ID     numeric Xiaomi account id
 //	XIAOMI_PASS_TOKEN  passToken of a logged-in session
@@ -24,6 +25,7 @@ import (
 	"time"
 
 	"github.com/AlexxIT/go2rtc/pkg/xiaomi"
+	"golang.org/x/term"
 
 	"github.com/leoledmag/ha-xiaomi-cloud-camera/streamer/pkg/cs2"
 	"github.com/leoledmag/ha-xiaomi-cloud-camera/streamer/pkg/micloud"
@@ -33,7 +35,7 @@ import (
 func main() {
 	var (
 		region     = flag.String("region", "de", "cloud region: cn, de, i2, ru, sg, us")
-		did        = flag.String("did", "", "Xiaomi device id of the camera (from the device list)")
+		did        = flag.String("did", "", "Xiaomi device id of the camera; without it, list the cameras")
 		quality    = flag.String("quality", "sd", "hd, sd or auto")
 		audio      = flag.Bool("audio", false, "also ask for audio")
 		out        = flag.String("out", "", "file for the raw video (Annex B, .h265 or .h264)")
@@ -74,15 +76,19 @@ func decodeInit() error {
 }
 
 func run(region, did, quality string, audio bool, out string, packets int, timeout time.Duration, lanHost string) error {
+	cloud := xiaomi.NewCloud("xiaomiio")
 	userID, passToken := os.Getenv("XIAOMI_USER_ID"), os.Getenv("XIAOMI_PASS_TOKEN")
-	if userID == "" || passToken == "" || did == "" {
-		return errors.New("set XIAOMI_USER_ID and XIAOMI_PASS_TOKEN, and pass -did")
+	if userID != "" && passToken != "" {
+		log.Printf("1/5 cloud login with token (user %s, passToken %s)", micloud.Mask(userID), micloud.Mask(passToken))
+		if err := cloud.LoginWithToken(userID, passToken); err != nil {
+			return fmt.Errorf("login: %w", err)
+		}
+	} else if err := loginInteractive(cloud); err != nil {
+		return fmt.Errorf("login: %w", err)
 	}
 
-	log.Printf("1/5 cloud login (user %s, passToken %s)", micloud.Mask(userID), micloud.Mask(passToken))
-	cloud := xiaomi.NewCloud("xiaomiio")
-	if err := cloud.LoginWithToken(userID, passToken); err != nil {
-		return fmt.Errorf("login: %w", err)
+	if did == "" {
+		return listCameras(cloud, region)
 	}
 
 	log.Printf("2/5 miss_get_vendor for did %s", micloud.Mask(did))
@@ -122,6 +128,63 @@ func run(region, did, quality string, audio bool, out string, packets int, timeo
 	defer func() { _ = client.StopMedia() }()
 
 	return readMedia(client, out, packets)
+}
+
+// loginInteractive asks for the account and password on the terminal (the password is not
+// shown), and for the captcha or the verification code when Xiaomi requires them.
+func loginInteractive(cloud *xiaomi.Cloud) error {
+	in := bufio.NewReader(os.Stdin)
+	ask := func(prompt string) string {
+		fmt.Print(prompt)
+		line, _ := in.ReadString('\n')
+		return strings.TrimSpace(line)
+	}
+
+	user := ask("Xiaomi account (email, phone or id): ")
+	fmt.Print("Password (not shown): ")
+	pass, err := term.ReadPassword(int(os.Stdin.Fd()))
+	fmt.Println()
+	if err != nil {
+		return err
+	}
+	log.Printf("1/5 cloud login for %s", micloud.Mask(user))
+
+	err = cloud.Login(user, string(pass))
+	for i := 0; err != nil && i < 5; i++ {
+		var le *xiaomi.LoginError
+		if !errors.As(err, &le) {
+			return err
+		}
+		switch {
+		case le.Captcha != nil:
+			const name = "xiaomi-captcha.jpg"
+			if werr := os.WriteFile(name, le.Captcha, 0o600); werr != nil {
+				return werr
+			}
+			err = cloud.LoginWithCaptcha(ask("Xiaomi asks for a captcha: open " + name + " and type the text: "))
+		case le.VerifyPhone != "" || le.VerifyEmail != "":
+			target := le.VerifyPhone + le.VerifyEmail
+			err = cloud.LoginWithVerify(ask("Xiaomi sent a code to " + target + ". Code: "))
+		default:
+			return err
+		}
+	}
+	return err
+}
+
+func listCameras(cloud *xiaomi.Cloud, region string) error {
+	cams, err := micloud.GetCameras(cloud, region)
+	if err != nil {
+		return err
+	}
+	if len(cams) == 0 {
+		return fmt.Errorf("no cameras in region %q; try another -region (cn, de, i2, ru, sg, us)", region)
+	}
+	fmt.Println("Cameras (run again with -did <did>):")
+	for _, c := range cams {
+		fmt.Printf("  did %-12s  %-22s  online %-5v  %s\n", c.DID, c.Model, c.IsOnline, c.Name)
+	}
+	return nil
 }
 
 func dialRemote(v *micloud.VendorInfo, timeout time.Duration) (*cs2.Conn, error) {
