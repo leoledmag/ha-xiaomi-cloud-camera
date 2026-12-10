@@ -130,3 +130,35 @@ func TestPackets(t *testing.T) {
 		t.Fatal("truncated packet accepted")
 	}
 }
+
+// Payloads captured from the real CS2 servers on the first test (isa.camera.hlc7). They only
+// contain addresses of CS2 relay servers.
+const (
+	realRlyTo   = "0002a861ddcc072200000000000000005a370c1e"
+	realLstResp = "080000000002a861ddcc072200000000000000000002a86117bd062200000000000000000002a8619e335b2200000000000000000002a861ddcc072200000000000000000002a86117bd062200000000000000000002a8619e335b2200000000000000000002a861ddcc072200000000000000000002a86117bd06220000000000000000"
+)
+
+func TestRealRelayPayloads(t *testing.T) {
+	b, _ := hex.DecodeString(realRlyTo)
+	addr, mark, err := ParseRlyTo(b)
+	if err != nil || addr.String() != "34.7.204.221:25000" || mark != 0x5a370c1e {
+		t.Fatalf("%v %x %v", addr, mark, err)
+	}
+	b, _ = hex.DecodeString(realLstResp)
+	list := ParseRelayList(b)
+	if len(list) != 8 || list[0].String() != "34.7.204.221:25000" || list[1].String() != "34.6.189.23:25000" || list[2].String() != "34.91.51.158:25000" {
+		t.Fatalf("%v", list)
+	}
+}
+
+func TestRlyPkt(t *testing.T) {
+	did, _ := ParseDID("ABC-000001-XYZ")
+	p := RlyPkt(0x5a370c1e, did)
+	typ, payload, err := ParsePacket(p)
+	if err != nil || typ != MsgRlyPkt || len(payload) != 28 {
+		t.Fatalf("%x", p)
+	}
+	if hex.EncodeToString(payload[:4]) != "5a370c1e" || !bytes.Equal(payload[4:24], did.Bytes()) || payload[24] != 0 {
+		t.Fatalf("%x", payload)
+	}
+}

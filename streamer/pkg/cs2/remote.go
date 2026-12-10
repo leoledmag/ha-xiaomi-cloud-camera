@@ -30,9 +30,9 @@ type RemoteOptions struct {
 // DialRemote connects to a camera through the CS2 servers (UDP hole punching), the path the
 // Xiaomi app uses when the phone is not on the camera's network.
 //
-// Status: written from the analysis of libPPCS_API.so; NOT yet tested against a real camera.
-// The relay fallback (RLY_* messages) is not implemented, so it only works when hole punching
-// does (it fails behind symmetric NAT on both sides).
+// Hole punching is tried first; after a few seconds it asks for a relay (LST_REQ), and follows
+// the RLY_TO the servers send (RLY_PKT to the relay, then RLY_RDY). Status: the server part is
+// verified with the real servers; the relay answer and the video through it are not yet.
 func DialRemote(ctx context.Context, opts RemoteOptions) (*Conn, error) {
 	if opts.Init == nil || len(opts.Init.Servers) == 0 {
 		return nil, errors.New("cs2: no servers")
@@ -83,6 +83,8 @@ type handshaker struct {
 	candidates []*net.UDPAddr
 	peerEnc    map[string]bool
 	wanPorts   map[int]bool
+	relayAddr  *net.UDPAddr
+	relayMark  uint32
 	logged     map[string]bool
 	relays     int
 }
@@ -187,14 +189,48 @@ func (h *handshaker) run(ctx context.Context) (*peerConn, error) {
 			return &peerConn{UDPConn: h.sock, addr: from, cipher: h.cipher, encrypt: enc}, nil
 		case MsgAlive:
 			h.sendTo(from, Packet(MsgAliveAck, nil), &enc)
+		case MsgRlyTo:
+			if !fromServer {
+				continue
+			}
+			addr, mark, err := ParseRlyTo(payload)
+			if err != nil {
+				continue
+			}
+			h.mu.Lock()
+			isNew := h.relayAddr == nil
+			if isNew {
+				h.relayAddr, h.relayMark = addr, mark
+			}
+			h.mu.Unlock()
+			if isNew {
+				Logf("cs2: server assigned relay %s, sending RLY_PKT", addr)
+				// The library sends it four times in a row.
+				for i := 0; i < 4; i++ {
+					h.sendTo(addr, RlyPkt(mark, h.did), &enc)
+				}
+			}
+		case MsgRlyRdy:
+			h.mu.Lock()
+			relay := h.relayAddr
+			h.mu.Unlock()
+			if relay == nil || !from.IP.Equal(relay.IP) || from.Port != relay.Port {
+				continue
+			}
+			if len(payload) >= 20 && string(payload[:20]) != string(h.did.Bytes()) {
+				Logf("cs2: RLY_RDY for another DID, ignored")
+				continue
+			}
+			Logf("cs2: relay connection ready through %s", from)
+			return &peerConn{UDPConn: h.sock, addr: from, cipher: h.cipher, encrypt: enc}, nil
 		case MsgListReqAck:
 			// Relay list (layout not confirmed yet): log it whole so the relay can be built from
 			// real data. It holds addresses of CS2 relay servers, not of the user.
 			h.mu.Lock()
 			h.relays++
 			h.mu.Unlock()
-			if h.once("lst " + hex.EncodeToString(payload)) {
-				Logf("cs2: LST_REQ_ACK payload (%d bytes): %s", len(payload), hex.EncodeToString(payload))
+			if h.once("lst") {
+				Logf("cs2: relay list: %v", ParseRelayList(payload))
 			}
 		default:
 			if fromServer && h.once(fmt.Sprintf("raw %d", typ)) {
@@ -217,8 +253,12 @@ func (h *handshaker) timeoutError() error {
 		if len(h.wanPorts) > 1 {
 			nat = fmt.Sprintf("; your network looks like symmetric NAT (%d different public ports seen by the servers), which blocks direct P2P", len(h.wanPorts))
 		}
-		return fmt.Errorf("cs2: hole punching failed with %d candidate addresses, %d relay-list answers%s (relay is not implemented yet)",
-			len(h.candidates), h.relays, nat)
+		relay := "no relay assigned"
+		if h.relayAddr != nil {
+			relay = "the relay " + h.relayAddr.String() + " did not answer RLY_RDY"
+		}
+		return fmt.Errorf("cs2: no connection: hole punching failed with %d candidate addresses (%d relay-list answers%s); %s",
+			len(h.candidates), h.relays, nat, relay)
 	}
 }
 
@@ -243,9 +283,14 @@ func (h *handshaker) sender(done <-chan struct{}) {
 		for _, c := range cands {
 			h.punch(c)
 		}
-		// Ask for the relay list once punching has had a few seconds (data gathering for the
-		// relay implementation).
-		if len(cands) > 0 && i >= 5 && i%3 == 0 {
+		// If punching has not worked after a few seconds, ask for a relay: the servers answer
+		// with the relay list and RLY_TO (relay address and mark).
+		h.mu.Lock()
+		relay, mark := h.relayAddr, h.relayMark
+		h.mu.Unlock()
+		if relay != nil {
+			h.sendTo(relay, RlyPkt(mark, h.did), nil)
+		} else if len(cands) > 0 && i >= 3 && i%2 == 1 {
 			for _, s := range h.servers {
 				h.sendServer(s, Packet(MsgListReq1, h.did.Bytes()))
 			}

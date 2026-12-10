@@ -143,3 +143,70 @@ func TestDialRemoteNoServer(t *testing.T) {
 	}
 	t.Log(err)
 }
+
+// fakeRelayNet: punching never works (the camera address is dead); the server answers LST_REQ
+// with RLY_TO, and the relay answers RLY_PKT with RLY_RDY and then forwards camera data.
+func TestDialRemoteRelay(t *testing.T) {
+	f := newFakeNet(t, "")
+	relay := f.device // the "device" socket plays the relay
+	relayAddr := relay.LocalAddr().(*net.UDPAddr)
+	dead := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 9} // discard
+	const mark = 0x01020304
+
+	go func() {
+		for {
+			typ, _, from, ok := f.read(f.server)
+			if !ok {
+				return
+			}
+			switch typ {
+			case MsgHello:
+				f.write(f.server, from, Packet(MsgHelloAck, MarshalAddr(from)))
+			case MsgP2PReq:
+				f.write(f.server, from, Packet(MsgP2PReqAck, []byte{0, 0, 0, 0}))
+				f.write(f.server, from, Packet(MsgPunchTo, MarshalAddr(dead)))
+			case MsgListReq1:
+				rt := append(MarshalAddr(relayAddr), 0, 0, 0, 0)
+				binary.BigEndian.PutUint32(rt[16:], mark)
+				f.write(f.server, from, Packet(MsgRlyTo, rt))
+			}
+		}
+	}()
+	go func() {
+		ready := false
+		for {
+			typ, payload, from, ok := f.read(relay)
+			if !ok {
+				return
+			}
+			if typ == MsgRlyPkt && !ready {
+				if binary.BigEndian.Uint32(payload) != mark || string(payload[4:24]) != string(f.did.Bytes()) || payload[24] != 0 {
+					t.Errorf("bad RLY_PKT %x", payload)
+					continue
+				}
+				ready = true
+				f.write(relay, from, Packet(MsgRlyRdy, f.did.Bytes()))
+				cmd := binary.LittleEndian.AppendUint32(nil, 0x101)
+				cmd = append(cmd, `{"result":"success"}`...)
+				drw := binary.BigEndian.AppendUint32([]byte{0xD1, 0, 0, 0}, uint32(len(cmd)))
+				f.write(relay, from, Packet(MsgDRW, append(drw, cmd...)))
+			}
+		}
+	}()
+
+	srv := f.server.LocalAddr().(*net.UDPAddr)
+	conn, err := DialRemote(context.Background(), RemoteOptions{
+		DID:     f.did,
+		Init:    &InitString{Servers: []net.IP{srv.IP}},
+		Timeout: 10 * time.Second,
+		Port:    srv.Port,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	cmd, data, err := conn.ReadCommand()
+	if err != nil || cmd != 0x101 || string(data) != `{"result":"success"}` {
+		t.Fatalf("cmd %x data %q err %v", cmd, data, err)
+	}
+}

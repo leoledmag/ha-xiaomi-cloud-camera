@@ -191,3 +191,40 @@ func PunchPkt(did DID) []byte { return Packet(MsgPunchPkt, did.Bytes()) }
 
 // P2PRdy builds P2P_RDY: DID.
 func P2PRdy(did DID) []byte { return Packet(MsgP2PRdy, did.Bytes()) }
+
+// RlyPkt builds RLY_PKT, sent to a relay after RLY_TO: mark (BE32), DID (20 bytes), role
+// (0 = client, the value PPPP_Connect sets; the camera uses Listen), 3 bytes padding.
+func RlyPkt(mark uint32, did DID) []byte {
+	b := make([]byte, 28)
+	binary.BigEndian.PutUint32(b, mark)
+	copy(b[4:24], did.Bytes())
+	b[24] = 0
+	return Packet(MsgRlyPkt, b)
+}
+
+// ParseRlyTo decodes RLY_TO: relay address (16 bytes) and mark (BE32).
+func ParseRlyTo(payload []byte) (*net.UDPAddr, uint32, error) {
+	if len(payload) < 20 {
+		return nil, 0, errors.New("cs2: RLY_TO too short")
+	}
+	addr, err := UnmarshalAddr(payload[:16])
+	if err != nil {
+		return nil, 0, err
+	}
+	return addr, binary.BigEndian.Uint32(payload[16:20]), nil
+}
+
+// ParseRelayList decodes LST_REQ_ACK: count (first byte) and 16-byte addresses.
+func ParseRelayList(payload []byte) []*net.UDPAddr {
+	if len(payload) < 4 {
+		return nil
+	}
+	n := int(payload[0])
+	var out []*net.UDPAddr
+	for i := 0; i < n && 4+16*(i+1) <= len(payload); i++ {
+		if a, err := UnmarshalAddr(payload[4+16*i : 4+16*(i+1)]); err == nil {
+			out = append(out, a)
+		}
+	}
+	return out
+}

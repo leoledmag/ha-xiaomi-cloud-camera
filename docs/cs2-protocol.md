@@ -117,9 +117,7 @@ Cabecera: `F1 tipo longitud(BE16)`.
 
 
 
-- **Relay (`RLY_*`)**: no está implementado. Sin él, la conexión falla si las dos redes usan NAT
-  simétrico (habitual en CGNAT o redes móviles). Las estructuras están arriba, pero sin una
-  captura real no se puede validar el orden ni el contenido de `LST_REQ_ACK`.
+- **Relay**: implementado según lo anterior, pendiente de confirmar con la cámara.
 - **DSK**: PPCS 4.x/5.x puede exigir `P2P_REQ_DSK` con una DSK que no aparece en el
   `init_string`. Si el servidor no contesta a `P2P_REQ`, este es el primer sospechoso.
 - **Expiración**: `vendor_params.expires` indica cuánto dura el `init_string`. Hay que pedir uno
