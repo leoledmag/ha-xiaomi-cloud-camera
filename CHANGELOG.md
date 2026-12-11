@@ -5,6 +5,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Desde 2026.12.0 las versiones siguen el formato de Home Assistant: **año.mes.número**
 (`2026.12.0`, `2026.12.1`, `2027.1.0`…). Las versiones `0.x` anteriores no se publicaron.
 
+## [Sin publicar]
+
+### Cambiado
+- La documentación principal está en inglés (`README.md`); la versión en español pasa a
+  `README.es.md`. La guía del complemento tiene primero el inglés y después el español.
+
 ## [2026.12.0] - 2026-12-10
 
 ### Añadido
