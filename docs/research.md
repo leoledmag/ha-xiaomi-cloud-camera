@@ -1,3 +1,7 @@
+> **Nota:** este es el informe de viabilidad original de la fase 0 (10/12/2026). Se conserva como
+> referencia histórica y **no refleja el estado actual** del proyecto. Para el protocolo CS2 y lo que
+> está implementado y verificado, consulta [`docs/cs2-protocol.md`](cs2-protocol.md).
+
 # Fase 0: viabilidad del streaming remoto de cámaras Xiaomi
 
 Fecha: 2026-12-10. Cámara objetivo: `isa.camera.hlc7` (Mi Camera 2K Magnetic Mount), firmware 4.5.6_0280.
