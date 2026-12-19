@@ -1,0 +1,10 @@
+configuration:
+  expose_lan:
+    name: "Відкрити RTSP у локальній мережі"
+    description: "Дозволяє іншим пристроям (VLC, NVR) відкривати rtsp://IP_HA:8655/<ID камери>. Без пароля: вмикайте лише в довіреній мережі."
+  hardware:
+    name: "Апаратне прискорення"
+    description: "Використовує GPU (VAAPI / V4L2) для перекодування в H.264, якщо доступно."
+  log_level:
+    name: "Рівень журналу"
+    description: "debug показує більше подробиць."

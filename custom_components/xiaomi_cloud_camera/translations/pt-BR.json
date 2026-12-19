@@ -1,0 +1,105 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Conta Xiaomi",
+        "description": "Integração não oficial, sem vínculo com a Xiaomi. Entre com sua conta Xiaomi / Mi Home e escolha a região do servidor onde suas câmeras estão registradas (a mesma do app Xiaomi Home). A senha não é salva.",
+        "data": {
+          "username": "E-mail, telefone ou ID Xiaomi",
+          "password": "Senha",
+          "region": "Região do servidor"
+        }
+      },
+      "captcha": {
+        "title": "Captcha",
+        "description": "A Xiaomi pede para resolver um captcha:\n\n{captcha_img}",
+        "data": {
+          "captcha": "Caracteres da imagem"
+        }
+      },
+      "verify": {
+        "title": "Verificação em dois passos",
+        "description": "A Xiaomi enviou um código de verificação por {method} para {target}.",
+        "data": {
+          "code": "Código de verificação"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sessão expirada",
+        "description": "A sessão Xiaomi de {username} expirou. Digite a senha novamente.",
+        "data": {
+          "password": "Senha"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Credenciais ou código de verificação incorretos.",
+      "cannot_connect": "Não foi possível conectar aos servidores da Xiaomi.",
+      "login_failed": "A Xiaomi recusou o login. Verifique o log."
+    },
+    "abort": {
+      "already_configured": "Esta conta e região já estão configuradas.",
+      "reauth_successful": "Sessão renovada.",
+      "wrong_account": "Você entrou com uma conta diferente."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opções",
+        "description": "O vídeo ao vivo funciona sem mais nada (H.265 original, sem áudio). Para a melhor experiência instale o add-on Xiaomi Cloud Streamer: ele converte o vídeo para H.264 com áudio para ser visto em qualquer navegador e dispositivo.",
+        "data": {
+          "scan_interval": "Intervalo de consulta",
+          "stream_mode": "Fonte de vídeo",
+          "streamer_url": "Modelo de URL do serviço de streaming",
+          "quality": "Qualidade"
+        },
+        "data_description": {
+          "scan_interval": "Segundos entre leituras de propriedades. Valores baixos podem bloquear temporariamente a conta.",
+          "stream_mode": "Automático usa o add-on se estiver em execução; caso contrário, o vídeo integrado. O vídeo integrado é H.265 sem áudio e não funciona no Firefox; o add-on resolve os dois.",
+          "streamer_url": "Só para o add-on. Variáveis: {stream} (ID da câmera, mais _hd para HD), {did}, {model}, {quality}.",
+          "quality": "O HD (2K) usa mais banda e, com o add-on, mais CPU para a conversão."
+        }
+      }
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "cn": "China (cn)",
+        "de": "Europa (de)",
+        "i2": "Índia (i2)",
+        "ru": "Rússia (ru)",
+        "sg": "Cingapura (sg)",
+        "us": "Estados Unidos (us)"
+      }
+    },
+    "stream_mode": {
+      "options": {
+        "auto": "Automático (add-on → integrado → nuvem)",
+        "streamer": "Add-on Xiaomi Cloud Streamer (H.264 + áudio, recomendado)",
+        "native": "Integrado, sem add-on (H.265 original, sem áudio)",
+        "cloud": "Stream na nuvem da Xiaomi (Google/Alexa)",
+        "none": "Sem vídeo (só miniaturas de eventos)"
+      }
+    },
+    "quality": {
+      "options": {
+        "auto": "Automática",
+        "hd": "HD",
+        "sd": "SD"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cloud_status": {
+        "name": "Estado na nuvem",
+        "state": {
+          "online": "Conectada",
+          "offline": "Desconectada"
+        }
+      }
+    }
+  }
+}

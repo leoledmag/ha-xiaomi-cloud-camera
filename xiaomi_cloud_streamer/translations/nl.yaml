@@ -1,0 +1,10 @@
+configuration:
+  expose_lan:
+    name: "RTSP publiceren op het lokale netwerk"
+    description: "Andere apparaten (VLC, NVR) kunnen rtsp://HA_IP:8655/<camera-ID> openen. Zonder wachtwoord: alleen inschakelen op een vertrouwd netwerk."
+  hardware:
+    name: "Hardwareversnelling"
+    description: "Gebruikt de GPU (VAAPI / V4L2) om de video naar H.264 om te zetten, indien beschikbaar."
+  log_level:
+    name: "Logniveau"
+    description: "debug toont meer details."

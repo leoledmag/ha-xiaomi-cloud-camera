@@ -1,0 +1,105 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Xiaomi-account",
+        "description": "Onofficiële integratie, niet verbonden aan Xiaomi. Log in met je Xiaomi- / Mi Home-account en kies de serverregio waar je camera's geregistreerd zijn (dezelfde als in de Xiaomi Home-app). Het wachtwoord wordt niet opgeslagen.",
+        "data": {
+          "username": "E-mail, telefoon of Xiaomi-ID",
+          "password": "Wachtwoord",
+          "region": "Serverregio"
+        }
+      },
+      "captcha": {
+        "title": "Captcha",
+        "description": "Xiaomi vraagt een captcha op te lossen:\n\n{captcha_img}",
+        "data": {
+          "captcha": "Tekens in de afbeelding"
+        }
+      },
+      "verify": {
+        "title": "Tweestapsverificatie",
+        "description": "Xiaomi heeft een verificatiecode via {method} naar {target} gestuurd.",
+        "data": {
+          "code": "Verificatiecode"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sessie verlopen",
+        "description": "De Xiaomi-sessie van {username} is verlopen. Voer het wachtwoord opnieuw in.",
+        "data": {
+          "password": "Wachtwoord"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Onjuiste inloggegevens of verificatiecode.",
+      "cannot_connect": "Kan geen verbinding maken met de Xiaomi-servers.",
+      "login_failed": "Xiaomi heeft het inloggen geweigerd. Bekijk het logboek."
+    },
+    "abort": {
+      "already_configured": "Dit account en deze regio zijn al geconfigureerd.",
+      "reauth_successful": "Sessie vernieuwd.",
+      "wrong_account": "Je bent ingelogd met een ander account."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opties",
+        "description": "Live video werkt zonder extra's (origineel H.265, zonder geluid). Installeer voor de beste ervaring de add-on Xiaomi Cloud Streamer: die zet de video om naar H.264 met geluid, zodat hij in elke browser en op elk apparaat speelt.",
+        "data": {
+          "scan_interval": "Pollinginterval",
+          "stream_mode": "Videobron",
+          "streamer_url": "URL-sjabloon van de streamingdienst",
+          "quality": "Kwaliteit"
+        },
+        "data_description": {
+          "scan_interval": "Seconden tussen het uitlezen van eigenschappen. Lage waarden kunnen het account tijdelijk blokkeren.",
+          "stream_mode": "Automatisch gebruikt de add-on als die draait, anders de ingebouwde video. De ingebouwde video is H.265 zonder geluid en speelt niet in Firefox; de add-on lost beide op.",
+          "streamer_url": "Alleen voor de add-on. Variabelen: {stream} (camera-ID, plus _hd voor HD), {did}, {model}, {quality}.",
+          "quality": "HD (2K) gebruikt meer bandbreedte en, met de add-on, meer CPU voor de omzetting."
+        }
+      }
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "cn": "China (cn)",
+        "de": "Europa (de)",
+        "i2": "India (i2)",
+        "ru": "Rusland (ru)",
+        "sg": "Singapore (sg)",
+        "us": "Verenigde Staten (us)"
+      }
+    },
+    "stream_mode": {
+      "options": {
+        "auto": "Automatisch (add-on → ingebouwd → cloud)",
+        "streamer": "Add-on Xiaomi Cloud Streamer (H.264 + geluid, aanbevolen)",
+        "native": "Ingebouwd, zonder add-on (origineel H.265, zonder geluid)",
+        "cloud": "Xiaomi-cloudstream (Google/Alexa)",
+        "none": "Geen video (alleen gebeurtenisminiaturen)"
+      }
+    },
+    "quality": {
+      "options": {
+        "auto": "Automatisch",
+        "hd": "HD",
+        "sd": "SD"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cloud_status": {
+        "name": "Cloudstatus",
+        "state": {
+          "online": "Verbonden",
+          "offline": "Niet verbonden"
+        }
+      }
+    }
+  }
+}

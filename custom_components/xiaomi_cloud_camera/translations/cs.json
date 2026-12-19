@@ -1,0 +1,105 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Účet Xiaomi",
+        "description": "Neoficiální integrace, nijak nespojená se společností Xiaomi. Přihlaste se účtem Xiaomi / Mi Home a vyberte region serveru, kde jsou kamery registrované (stejný jako v aplikaci Xiaomi Home). Heslo se neukládá.",
+        "data": {
+          "username": "E-mail, telefon nebo Xiaomi ID",
+          "password": "Heslo",
+          "region": "Region serveru"
+        }
+      },
+      "captcha": {
+        "title": "Captcha",
+        "description": "Xiaomi žádá o vyřešení captcha:\n\n{captcha_img}",
+        "data": {
+          "captcha": "Znaky z obrázku"
+        }
+      },
+      "verify": {
+        "title": "Dvoufázové ověření",
+        "description": "Xiaomi poslalo ověřovací kód přes {method} na {target}.",
+        "data": {
+          "code": "Ověřovací kód"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Relace vypršela",
+        "description": "Relace Xiaomi uživatele {username} vypršela. Zadejte znovu heslo.",
+        "data": {
+          "password": "Heslo"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Nesprávné přihlašovací údaje nebo ověřovací kód.",
+      "cannot_connect": "Nelze se připojit k serverům Xiaomi.",
+      "login_failed": "Xiaomi přihlášení odmítlo. Zkontrolujte protokol."
+    },
+    "abort": {
+      "already_configured": "Tento účet a region jsou již nastavené.",
+      "reauth_successful": "Relace obnovena.",
+      "wrong_account": "Přihlásili jste se jiným účtem."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Možnosti",
+        "description": "Živé video funguje bez dalších doplňků (původní H.265, bez zvuku). Pro nejlepší zážitek nainstalujte doplněk Xiaomi Cloud Streamer: převede video do H.264 se zvukem, takže hraje v každém prohlížeči a zařízení.",
+        "data": {
+          "scan_interval": "Interval dotazování",
+          "stream_mode": "Zdroj videa",
+          "streamer_url": "Šablona URL streamovací služby",
+          "quality": "Kvalita"
+        },
+        "data_description": {
+          "scan_interval": "Sekundy mezi čteními vlastností. Nízké hodnoty mohou dočasně zablokovat účet.",
+          "stream_mode": "Automaticky používá doplněk, pokud běží, jinak vestavěné video. Vestavěné video je H.265 bez zvuku a nehraje ve Firefoxu; doplněk řeší obojí.",
+          "streamer_url": "Pouze pro doplněk. Proměnné: {stream} (ID kamery, s _hd pro HD), {did}, {model}, {quality}.",
+          "quality": "HD (2K) využívá více přenosové kapacity a s doplňkem více CPU na převod."
+        }
+      }
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "cn": "Čína (cn)",
+        "de": "Evropa (de)",
+        "i2": "Indie (i2)",
+        "ru": "Rusko (ru)",
+        "sg": "Singapur (sg)",
+        "us": "Spojené státy (us)"
+      }
+    },
+    "stream_mode": {
+      "options": {
+        "auto": "Automaticky (doplněk → vestavěné → cloud)",
+        "streamer": "Doplněk Xiaomi Cloud Streamer (H.264 + zvuk, doporučeno)",
+        "native": "Vestavěné, bez doplňku (původní H.265, bez zvuku)",
+        "cloud": "Cloudový stream Xiaomi (Google/Alexa)",
+        "none": "Bez videa (jen náhledy událostí)"
+      }
+    },
+    "quality": {
+      "options": {
+        "auto": "Automaticky",
+        "hd": "HD",
+        "sd": "SD"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cloud_status": {
+        "name": "Stav cloudu",
+        "state": {
+          "online": "Připojeno",
+          "offline": "Odpojeno"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,10 @@
+configuration:
+  expose_lan:
+    name: "Zpřístupnit RTSP v místní síti"
+    description: "Umožní jiným zařízením (VLC, NVR) otevřít rtsp://IP_HA:8655/<ID kamery>. Bez hesla: zapínejte jen v důvěryhodné síti."
+  hardware:
+    name: "Hardwarová akcelerace"
+    description: "Použije GPU (VAAPI / V4L2) pro převod videa do H.264, pokud je k dispozici."
+  log_level:
+    name: "Úroveň protokolu"
+    description: "debug zobrazí více podrobností."

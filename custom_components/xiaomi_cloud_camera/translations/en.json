@@ -1,0 +1,105 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Xiaomi account",
+        "description": "Unofficial integration, not affiliated with Xiaomi. Sign in with your Xiaomi / Mi Home account and choose the server region where your cameras are registered (the same as in the Xiaomi Home app). Your password is not stored.",
+        "data": {
+          "username": "Email, phone or Xiaomi ID",
+          "password": "Password",
+          "region": "Server region"
+        }
+      },
+      "captcha": {
+        "title": "Captcha",
+        "description": "Xiaomi asks you to solve a captcha:\n\n{captcha_img}",
+        "data": {
+          "captcha": "Characters in the image"
+        }
+      },
+      "verify": {
+        "title": "Two-step verification",
+        "description": "Xiaomi sent a verification code by {method} to {target}.",
+        "data": {
+          "code": "Verification code"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Session expired",
+        "description": "The Xiaomi session of {username} has expired. Enter the password again.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Wrong credentials or verification code.",
+      "cannot_connect": "Cannot connect to the Xiaomi servers.",
+      "login_failed": "Xiaomi rejected the sign-in. Check the log."
+    },
+    "abort": {
+      "already_configured": "This account and region are already configured.",
+      "reauth_successful": "Session renewed.",
+      "wrong_account": "You signed in with a different account."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "description": "Live video works out of the box (original H.265, no audio). For the best experience install the Xiaomi Cloud Streamer add-on: it converts the video to H.264 with audio, so it plays in every browser and device.",
+        "data": {
+          "scan_interval": "Polling interval",
+          "stream_mode": "Video source",
+          "streamer_url": "Streaming service URL template",
+          "quality": "Quality"
+        },
+        "data_description": {
+          "scan_interval": "Seconds between property reads. Low values may temporarily block the account.",
+          "stream_mode": "Automatic uses the add-on when it is running, otherwise the built-in video. The built-in video is H.265 without audio and does not play in Firefox; the add-on solves both.",
+          "streamer_url": "Only for the add-on. Placeholders: {stream} (camera id, plus _hd for HD), {did}, {model}, {quality}.",
+          "quality": "HD (2K) uses more bandwidth and, with the add-on, more CPU for the conversion."
+        }
+      }
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "cn": "China (cn)",
+        "de": "Europe (de)",
+        "i2": "India (i2)",
+        "ru": "Russia (ru)",
+        "sg": "Singapore (sg)",
+        "us": "United States (us)"
+      }
+    },
+    "stream_mode": {
+      "options": {
+        "auto": "Automatic (add-on → built-in → cloud)",
+        "streamer": "Xiaomi Cloud Streamer add-on (H.264 + audio, recommended)",
+        "native": "Built-in, no add-on (original H.265, no audio)",
+        "cloud": "Xiaomi cloud stream (Google/Alexa)",
+        "none": "No video (event thumbnails only)"
+      }
+    },
+    "quality": {
+      "options": {
+        "auto": "Automatic",
+        "hd": "HD",
+        "sd": "SD"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cloud_status": {
+        "name": "Cloud status",
+        "state": {
+          "online": "Online",
+          "offline": "Offline"
+        }
+      }
+    }
+  }
+}
