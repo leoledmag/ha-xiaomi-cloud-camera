@@ -1,5 +1,5 @@
-github.com/AlexxIT/go2rtc v1.10.1-0.20261208103934-41e43dc4ee05 h1:3c7DOBq04zrBziRf5Payd7/UUtCrEP2ctxxLcSnWAXM=
-github.com/AlexxIT/go2rtc v1.10.1-0.20261208103934-41e43dc4ee05/go.mod h1:Ez0dhaU3gSQ3bN/ChNQEDmxEcY/4gnIyMAm9ZgW/Y6g=
+github.com/AlexxIT/go2rtc v1.11.0 h1:+TqrNfAqvSCFQQSNlKMmyqOJhjdQfKo4d1kYOg+6dvk=
+github.com/AlexxIT/go2rtc v1.11.0/go.mod h1:Ez0dhaU3gSQ3bN/ChNQEDmxEcY/4gnIyMAm9ZgW/Y6g=
 github.com/pion/randutil v0.1.0 h1:CFG1UdESneORglEsnimhUjf33Rwjubwj6xfiOXBa3mA=
 github.com/pion/randutil v0.1.0/go.mod h1:XcJrSMMbbMRhASFVOlj/5hQial/Y8oH/HVo7TBZq+j8=
 github.com/pion/rtp v1.10.6 h1:1qs356bmniSc89gTF1KFdI0kej7qTdIUSnHOXu3P2EY=

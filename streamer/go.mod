@@ -3,7 +3,7 @@ module github.com/leoledmag/ha-xiaomi-cloud-camera/streamer
 go 1.26.0
 
 require (
-	github.com/AlexxIT/go2rtc v1.10.1-0.20261208103934-41e43dc4ee05
+	github.com/AlexxIT/go2rtc v1.11.0
 	golang.org/x/term v0.49.0
 )
 
